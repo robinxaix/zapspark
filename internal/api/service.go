@@ -321,21 +321,45 @@ func (s *ScrapeService) Crawl(ctx context.Context, url string, opts CrawlOptions
 	}
 
 	if s.q != nil {
+		// Resolve max_depth: prefer MaxDiscoveryDepth, fall back to deprecated MaxDepth
+		maxDepth := opts.MaxDiscoveryDepth
+		if maxDepth <= 0 {
+			maxDepth = opts.MaxDepth
+		}
+		if maxDepth <= 0 {
+			maxDepth = 2
+		}
+
 		s.q.Enqueue(ctx, &queue.Job{
 			ID:   uuid.New().String(),
 			Type: "crawl",
 			Payload: map[string]interface{}{
-				"url":               url,
-				"depth":             0,
-				"max_depth":         opts.MaxDepth,
-				"max_pages":         opts.MaxPages,
-				"crawl_id":          jobID,
-				"include_patterns":  opts.IncludePatterns,
-				"exclude_patterns":  opts.ExcludePatterns,
-				"allow_subdomains":  opts.AllowSubdomains,
-				"headers":           opts.Headers,
-				"timeout_ms":        opts.TimeoutMs,
-				"wait_for":          opts.WaitFor,
+				"url":                    url,
+				"depth":                  0,
+				"max_depth":              maxDepth,
+				"max_pages":              opts.MaxPages,
+				"crawl_id":               jobID,
+				"include_paths":          opts.IncludePaths,
+				"exclude_paths":          opts.ExcludePaths,
+				"allow_subdomains":       opts.AllowSubdomains,
+				"allow_external_links":   opts.AllowExternalLinks,
+				"crawl_entire_domain":    opts.CrawlEntireDomain,
+				"ignore_query_params":    opts.IgnoreQueryParams,
+				"regex_on_full_url":      opts.RegexOnFullURL,
+				"sitemap":                opts.Sitemap,
+				"delay":                  opts.Delay,
+				"max_concurrency":        opts.MaxConcurrency,
+				"ignore_robots_txt":      opts.IgnoreRobotsTxt,
+				"robots_user_agent":      opts.RobotsUserAgent,
+				"headers":                opts.Headers,
+				"timeout_ms":             opts.TimeoutMs,
+				"wait_for":               opts.WaitFor,
+				"scrape_options":         string(opts.ScrapeOptions),
+				"webhook_url":            opts.Webhook,
+				"prompt":                 opts.Prompt,
+				// Deprecated — for backward compat with older workers
+				"include_patterns":       opts.IncludePaths,
+				"exclude_patterns":       opts.ExcludePaths,
 			},
 		})
 	}
@@ -343,20 +367,46 @@ func (s *ScrapeService) Crawl(ctx context.Context, url string, opts CrawlOptions
 	return jobID, nil
 }
 
-// CrawlOptions configures a crawl job.
+// CrawlOptions configures a crawl job — aligned with Firecrawl CrawlRequest.
 type CrawlOptions struct {
-	MaxDepth        int32
-	MaxPages        int32
-	IncludePatterns []string
-	ExcludePatterns []string
-	AllowSubdomains bool
-	Headers         map[string]string
-	TimeoutMs       int32
-	WaitFor         string
-	Format          string
-	IncludeHTML     bool
-	IncludeMarkdown bool
-	IncludeLinks    bool
+	// Firecrawl v2 fields
+	MaxDiscoveryDepth    int32              `json:"maxDiscoveryDepth"`
+	MaxPages             int32              `json:"limit"`
+	IncludePaths         []string           `json:"includePaths"`
+	ExcludePaths         []string           `json:"excludePaths"`
+	AllowSubdomains      bool               `json:"allowSubdomains"`
+	AllowExternalLinks   bool               `json:"allowExternalLinks"`
+	CrawlEntireDomain    bool               `json:"crawlEntireDomain"`
+	IgnoreQueryParams    bool               `json:"ignoreQueryParameters"`
+	RegexOnFullURL       bool               `json:"regexOnFullUrl"`
+	Sitemap              string             `json:"sitemap"`              // "skip", "include", "only"
+	Delay                float64            `json:"delay"`                // seconds between scrapes
+	MaxConcurrency       int32              `json:"maxConcurrency"`
+	IgnoreRobotsTxt      bool               `json:"ignoreRobotsTxt"`
+	RobotsUserAgent      string             `json:"robotsUserAgent"`
+	Headers              map[string]string  `json:"headers"`
+	TimeoutMs            int32              `json:"timeoutMs"`
+	WaitFor              string             `json:"waitFor"`
+	ScrapeOptions        json.RawMessage    `json:"scrapeOptions,omitempty"` // child-level scrape config
+	Webhook              *WebhookConfig     `json:"webhook,omitempty"`
+	Prompt               string             `json:"prompt"`
+	IdempotencyKey       string             `json:"idempotencyKey"`
+
+	// Deprecated — mapped to new fields or ignored
+	MaxDepth        int32    `json:"-"`
+	IncludePatterns []string `json:"-"`
+	ExcludePatterns []string `json:"-"`
+	Format          string   `json:"-"`
+	IncludeHTML     bool     `json:"-"`
+	IncludeMarkdown bool     `json:"-"`
+	IncludeLinks    bool     `json:"-"`
+}
+
+// WebhookConfig is the webhook callback configuration for crawl jobs.
+type WebhookConfig struct {
+	URL     string            `json:"url"`
+	Headers map[string]string `json:"headers,omitempty"`
+	Events  []string          `json:"events,omitempty"`
 }
 
 // MapSite discovers URLs from a sitemap.

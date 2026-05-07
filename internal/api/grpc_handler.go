@@ -195,32 +195,62 @@ func (h *GrpcHandler) Crawl(ctx context.Context, req *zapfetchv1.CrawlRequest) (
 	var headers map[string]string
 	var timeoutMs int32
 	var waitFor string
+	var scrapeOptsJSON json.RawMessage
 	if req.ScrapeOptions != nil {
 		headers = req.ScrapeOptions.Headers
 		timeoutMs = req.ScrapeOptions.Timeout
 		if req.ScrapeOptions.WaitFor > 0 {
 			waitFor = fmt.Sprintf("@wait:%dms", req.ScrapeOptions.WaitFor)
 		}
+		// Marshal scrape_options for queue payload
+		b, _ := json.Marshal(req.ScrapeOptions)
+		scrapeOptsJSON = json.RawMessage(b)
 	}
 
-	includePatterns := req.IncludePaths
-	if len(includePatterns) == 0 {
-		includePatterns = req.IncludePatterns // fallback to deprecated
+	includePaths := req.IncludePaths
+	if len(includePaths) == 0 {
+		includePaths = req.IncludePatterns // fallback to deprecated
 	}
-	excludePatterns := req.ExcludePaths
-	if len(excludePatterns) == 0 {
-		excludePatterns = req.ExcludePatterns // fallback to deprecated
+	excludePaths := req.ExcludePaths
+	if len(excludePaths) == 0 {
+		excludePaths = req.ExcludePatterns // fallback to deprecated
+	}
+
+	// Webhook config
+	var webhookCfg *WebhookConfig
+	if req.Webhook != nil {
+		webhookCfg = &WebhookConfig{
+			URL:     req.Webhook.Url,
+			Headers: req.Webhook.Headers,
+		}
 	}
 
 	opts := CrawlOptions{
+		MaxDiscoveryDepth:  maxDepth,
+		MaxPages:           maxPages,
+		IncludePaths:       includePaths,
+		ExcludePaths:       excludePaths,
+		AllowSubdomains:    req.AllowSubdomains,
+		AllowExternalLinks: req.AllowExternalLinks,
+		CrawlEntireDomain:  req.CrawlEntireDomain,
+		IgnoreQueryParams:  req.IgnoreQueryParameters,
+		RegexOnFullURL:     req.RegexOnFullUrl,
+		Sitemap:            req.Sitemap,
+		Delay:              req.Delay,
+		MaxConcurrency:     req.MaxConcurrency,
+		IgnoreRobotsTxt:    req.IgnoreRobotsTxt,
+		RobotsUserAgent:    req.RobotsUserAgent,
+		Headers:            headers,
+		TimeoutMs:          timeoutMs,
+		WaitFor:            waitFor,
+		ScrapeOptions:      scrapeOptsJSON,
+		Webhook:            webhookCfg,
+		Prompt:             req.Prompt,
+		IdempotencyKey:     req.IdempotencyKey,
+		// Deprecated compat
 		MaxDepth:        maxDepth,
-		MaxPages:        maxPages,
-		IncludePatterns: includePatterns,
-		ExcludePatterns: excludePatterns,
-		AllowSubdomains: req.AllowSubdomains,
-		Headers:         headers,
-		TimeoutMs:       timeoutMs,
-		WaitFor:         waitFor,
+		IncludePatterns: includePaths,
+		ExcludePatterns: excludePaths,
 	}
 
 	jobID, err := h.svc.Crawl(ctx, req.Url, opts, zeroTeamID)

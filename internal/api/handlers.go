@@ -306,15 +306,41 @@ func (h *Handlers) BatchScrapeHandler(w http.ResponseWriter, r *http.Request) {
 // 5. CrawlHandler — Create crawl job (delegates to Svc.Crawl)
 // ============================================================================
 
+type webhookReq struct {
+	URL     string            `json:"url"`
+	Headers map[string]string `json:"headers,omitempty"`
+	Events  []string          `json:"events,omitempty"`
+}
+
 type crawlReq struct {
 	URLs             []string          `json:"urls"`
-	MaxDepth         int               `json:"maxDepth,omitempty"`
-	AllowedDomains   []string          `json:"allowedDomains,omitempty"`
-	BlockedDomains   []string          `json:"blockedDomains,omitempty"`
-	MaxPages         int               `json:"maxPages,omitempty"`
+	MaxDiscoveryDepth int              `json:"maxDiscoveryDepth,omitempty"`
+	MaxPages         int               `json:"limit,omitempty"` // Firecrawl uses "limit"
+	AllowedDomains   []string          `json:"allowedDomains,omitempty"`  // legacy compat
+	BlockedDomains   []string          `json:"blockedDomains,omitempty"`   // legacy compat
+	IncludePaths     []string          `json:"includePaths,omitempty"`     // Firecrawl
+	ExcludePaths     []string          `json:"excludePaths,omitempty"`
+	AllowSubdomains  bool              `json:"allowSubdomains,omitempty"`
+	AllowExternalLinks bool            `json:"allowExternalLinks,omitempty"`
+	CrawlEntireDomain bool             `json:"crawlEntireDomain,omitempty"`
+	IgnoreQueryParameters bool         `json:"ignoreQueryParameters,omitempty"`
+	RegexOnFullUrl   bool              `json:"regexOnFullUrl,omitempty"`
+	Sitemap          string            `json:"sitemap,omitempty"`
+	Delay            float64           `json:"delay,omitempty"`
+	MaxConcurrency   int               `json:"maxConcurrency,omitempty"`
+	IgnoreRobotsTxt  bool              `json:"ignoreRobotsTxt,omitempty"`
+	RobotsUserAgent  string            `json:"robotsUserAgent,omitempty"`
 	Headers          map[string]string `json:"headers,omitempty"`
-	FollowExternal   bool              `json:"followExternal,omitempty"`
-	RespectRobotsTxt bool              `json:"respectRobotsTxt,omitempty"`
+	Timeout          int               `json:"timeout,omitempty"`
+	WaitFor          int               `json:"waitFor,omitempty"`
+	ScrapeOptions    json.RawMessage   `json:"scrapeOptions,omitempty"`
+	Webhook          *webhookReq       `json:"webhook,omitempty"`
+	Prompt           string            `json:"prompt,omitempty"`
+	IdempotencyKey   string            `json:"idempotencyKey,omitempty"`
+	FollowExternal   bool              `json:"-"` // legacy compat
+	RespectRobotsTxt bool              `json:"-"` // legacy compat
+	// Deprecated
+	MaxDepth         int               `json:"maxDepth,omitempty"`
 }
 
 func (h *Handlers) CrawlHandler(w http.ResponseWriter, r *http.Request) {
@@ -338,13 +364,16 @@ func (h *Handlers) CrawlHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		limits := quota.GetPlanLimits(plan)
-		maxDepth := req.MaxDepth
+		maxDepth := req.MaxDiscoveryDepth
+		if maxDepth <= 0 {
+			maxDepth = req.MaxDepth // fallback deprecated
+		}
 		if maxDepth <= 0 {
 			maxDepth = 2
 		}
 		if maxDepth > limits.MaxDepth {
 			writeErr(w, http.StatusBadRequest, "DEPTH_EXCEEDED",
-				fmt.Sprintf("maxDepth %d exceeds plan limit %d", maxDepth, limits.MaxDepth))
+				fmt.Sprintf("maxDiscoveryDepth %d exceeds plan limit %d", maxDepth, limits.MaxDepth))
 			return
 		}
 	}
@@ -354,13 +383,58 @@ func (h *Handlers) CrawlHandler(w http.ResponseWriter, r *http.Request) {
 		teamID = team.TeamID
 	}
 
+	// Resolve include/exclude paths: prefer Firecrawl fields, fall back to legacy domain fields
+	includePaths := req.IncludePaths
+	if len(includePaths) == 0 {
+		includePaths = req.AllowedDomains
+	}
+	excludePaths := req.ExcludePaths
+	if len(excludePaths) == 0 {
+		excludePaths = req.BlockedDomains
+	}
+
+	// WaitFor string from millisecond int
+	var waitFor string
+	if req.WaitFor > 0 {
+		waitFor = fmt.Sprintf("@wait:%dms", req.WaitFor)
+	}
+
+	// Webhook config
+	var webhookCfg *WebhookConfig
+	if req.Webhook != nil {
+		webhookCfg = &WebhookConfig{
+			URL:     req.Webhook.URL,
+			Headers: req.Webhook.Headers,
+			Events:  req.Webhook.Events,
+		}
+	}
+
 	opts := CrawlOptions{
+		MaxDiscoveryDepth: int32(req.MaxDiscoveryDepth),
+		MaxPages:          int32(req.MaxPages),
+		IncludePaths:      includePaths,
+		ExcludePaths:      excludePaths,
+		AllowSubdomains:   req.AllowSubdomains || req.FollowExternal,
+		AllowExternalLinks: req.AllowExternalLinks,
+		CrawlEntireDomain: req.CrawlEntireDomain,
+		IgnoreQueryParams: req.IgnoreQueryParameters,
+		RegexOnFullURL:    req.RegexOnFullUrl,
+		Sitemap:           req.Sitemap,
+		Delay:             req.Delay,
+		MaxConcurrency:    int32(req.MaxConcurrency),
+		IgnoreRobotsTxt:   req.IgnoreRobotsTxt,
+		RobotsUserAgent:   req.RobotsUserAgent,
+		Headers:           req.Headers,
+		TimeoutMs:         int32(req.Timeout),
+		WaitFor:           waitFor,
+		ScrapeOptions:     req.ScrapeOptions,
+		Webhook:           webhookCfg,
+		Prompt:            req.Prompt,
+		IdempotencyKey:    req.IdempotencyKey,
+		// Deprecated compat
 		MaxDepth:        int32(req.MaxDepth),
-		MaxPages:        int32(req.MaxPages),
-		IncludePatterns: req.AllowedDomains,
-		ExcludePatterns: req.BlockedDomains,
-		AllowSubdomains: req.FollowExternal,
-		Headers:         req.Headers,
+		IncludePatterns: includePaths,
+		ExcludePatterns: excludePaths,
 	}
 
 	jobID, err := h.Svc.Crawl(r.Context(), req.URLs[0], opts, teamID)
@@ -371,17 +445,19 @@ func (h *Handlers) CrawlHandler(w http.ResponseWriter, r *http.Request) {
 
 	maxPages := req.MaxPages
 	if maxPages <= 0 {
-		maxPages = 100
+		maxPages = 10000
 	}
 
 	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"data": map[string]interface{}{
-			"jobId":     jobID,
-			"status":    "pending",
-			"maxDepth":  req.MaxDepth,
-			"maxPages":  maxPages,
-			"createdAt": time.Now().UTC().Format(time.RFC3339),
+			"jobId":              jobID,
+			"status":             "pending",
+			"maxDiscoveryDepth":  req.MaxDiscoveryDepth,
+			"limit":              maxPages,
+			"includePaths":       includePaths,
+			"excludePaths":       excludePaths,
+			"createdAt":          time.Now().UTC().Format(time.RFC3339),
 		},
 	})
 }
