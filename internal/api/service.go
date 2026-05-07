@@ -1,0 +1,414 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"sync"
+
+	"github.com/google/uuid"
+	"github.com/robinxaix/zapspark/internal/db"
+	"github.com/robinxaix/zapspark/internal/db/gen"
+	"github.com/robinxaix/zapspark/internal/queue"
+	"github.com/robinxaix/zapspark/internal/scrape/engine"
+)
+
+// ScrapeService holds shared business logic for both HTTP and gRPC handlers.
+// Both handler layers delegate here, avoiding duplicated code.
+type ScrapeService struct {
+	registry *engine.Registry
+	q        *queue.Queue
+	jobs     *db.JobsRepository
+}
+
+// NewScrapeService creates a new shared service instance.
+func NewScrapeService(registry *engine.Registry, q *queue.Queue, jobs *db.JobsRepository) *ScrapeService {
+	return &ScrapeService{registry: registry, q: q, jobs: jobs}
+}
+
+// Registry returns the underlying engine registry.
+func (s *ScrapeService) Registry() *engine.Registry { return s.registry }
+
+// Queue returns the underlying job queue.
+func (s *ScrapeService) Queue() *queue.Queue { return s.q }
+
+// Jobs returns the underlying jobs repository.
+func (s *ScrapeService) Jobs() *db.JobsRepository { return s.jobs }
+
+// Scrape performs a synchronous single-URL scrape.
+func (s *ScrapeService) Scrape(ctx context.Context, url string, headers map[string]string, timeout int, waitFor string, removeSelectors []string) (*engine.ScrapeResult, error) {
+	return s.registry.Scrape(ctx, &engine.ScrapeRequest{
+		URL:             url,
+		Headers:         headers,
+		Timeout:         timeout,
+		WaitForSelector: waitFor,
+		RemoveSelectors: removeSelectors,
+	})
+}
+
+// ScrapeAsync creates a pending job, enqueues to Redis, and returns the job ID.
+func (s *ScrapeService) ScrapeAsync(ctx context.Context, url string, headers map[string]string, timeoutMs int32, waitFor string, removeSelectors []string, teamID string) (string, error) {
+	jobID := uuid.New().String()
+
+	if s.q != nil {
+		payload := map[string]interface{}{
+			"url":              url,
+			"headers":          headers,
+			"timeout_ms":       timeoutMs,
+			"wait_for":         waitFor,
+			"remove_selectors": removeSelectors,
+		}
+		if _, err := s.q.Enqueue(ctx, &queue.Job{ID: jobID, Type: "scrape", Payload: payload}); err != nil {
+			return "", fmt.Errorf("enqueue: %w", err)
+		}
+	}
+
+	if s.jobs != nil {
+		if teamID == "" {
+			teamID = zeroTeamID
+		}
+		s.jobs.CreateJob(ctx, db.CreateJobParams{
+			ID:       jobID,
+			TeamID:   teamID,
+			Type:     "scrape",
+			Status:   "pending",
+			URL:      url,
+			Priority: 5,
+		})
+	}
+
+	return jobID, nil
+}
+
+// GetScrapeJob retrieves a job by ID.
+func (s *ScrapeService) GetScrapeJob(ctx context.Context, jobID string) (*gen.Job, error) {
+	if s.jobs == nil {
+		return nil, fmt.Errorf("job store not available")
+	}
+	job, err := s.jobs.GetJobByID(ctx, jobID)
+	if err != nil {
+		return nil, fmt.Errorf("job not found: %w", err)
+	}
+	return job, nil
+}
+
+// BatchScrapeAsync creates a batch job and enqueues individual URLs.
+// Returns the batch job ID.
+func (s *ScrapeService) BatchScrapeAsync(ctx context.Context, urls []string, teamID string) (string, error) {
+	if teamID == "" {
+		teamID = zeroTeamID
+	}
+	batchID := uuid.New().String()
+
+	if s.jobs != nil {
+		opts, _ := json.Marshal(map[string]interface{}{"batch_id": batchID, "urls": urls})
+		s.jobs.CreateJob(ctx, db.CreateJobParams{
+			ID: batchID, TeamID: teamID, Type: "batch_scrape",
+			Status: "pending", URL: urls[0], Options: opts, Priority: 5,
+		})
+	}
+
+	if s.q != nil {
+		for _, url := range urls {
+			childID := uuid.New().String()
+			s.q.Enqueue(ctx, &queue.Job{
+				ID: childID, Type: "scrape",
+				Payload: map[string]interface{}{"url": url, "batch_id": batchID},
+			})
+			if s.jobs != nil {
+				s.jobs.CreateJob(ctx, db.CreateJobParams{
+					ID: childID, TeamID: teamID, Type: "scrape",
+					Status: "pending", URL: url, Priority: 5,
+				})
+			}
+		}
+	}
+
+	return batchID, nil
+}
+
+// BatchScrapeSync scrapes multiple URLs concurrently with a semaphore.
+func (s *ScrapeService) BatchScrapeSync(ctx context.Context, urls []string, headers map[string]string, timeout int, concurrency int) ([]batchResult, int, int) {
+	if concurrency <= 0 {
+		concurrency = 5
+	}
+
+	results := make([]batchResult, 0, len(urls))
+	succeeded, failed := 0, 0
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, concurrency)
+
+	for _, url := range urls {
+		wg.Add(1)
+		u := url
+		go func() {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+
+			res, err := s.registry.Scrape(ctx, &engine.ScrapeRequest{
+				URL: u, Headers: headers, Timeout: timeout,
+			})
+			mu.Lock()
+			defer mu.Unlock()
+			if err != nil {
+				results = append(results, batchResult{URL: u, Success: false, Error: err.Error()})
+				failed++
+			} else {
+				results = append(results, batchResult{URL: u, Success: true, Data: res, Engine: res.Engine})
+				succeeded++
+			}
+		}()
+	}
+	wg.Wait()
+
+	return results, succeeded, failed
+}
+
+// Crawl creates a crawl job and enqueues the starting URL.
+func (s *ScrapeService) Crawl(ctx context.Context, url string, opts CrawlOptions, teamID string) (string, error) {
+	if teamID == "" {
+		teamID = zeroTeamID
+	}
+	jobID := uuid.New().String()
+
+	if s.jobs != nil {
+		optsJSON, _ := json.Marshal(opts)
+		s.jobs.CreateJob(ctx, db.CreateJobParams{
+			ID: jobID, TeamID: teamID, Type: "crawl",
+			Status: "pending", URL: url, Options: optsJSON, Priority: 0,
+		})
+	}
+
+	if s.q != nil {
+		s.q.Enqueue(ctx, &queue.Job{
+			ID:   uuid.New().String(),
+			Type: "crawl",
+			Payload: map[string]interface{}{
+				"url":               url,
+				"depth":             0,
+				"max_depth":         opts.MaxDepth,
+				"max_pages":         opts.MaxPages,
+				"crawl_id":          jobID,
+				"include_patterns":  opts.IncludePatterns,
+				"exclude_patterns":  opts.ExcludePatterns,
+				"allow_subdomains":  opts.AllowSubdomains,
+				"headers":           opts.Headers,
+				"timeout_ms":        opts.TimeoutMs,
+				"wait_for":          opts.WaitFor,
+			},
+		})
+	}
+
+	return jobID, nil
+}
+
+// CrawlOptions configures a crawl job.
+type CrawlOptions struct {
+	MaxDepth        int32
+	MaxPages        int32
+	IncludePatterns []string
+	ExcludePatterns []string
+	AllowSubdomains bool
+	Headers         map[string]string
+	TimeoutMs       int32
+	WaitFor         string
+	Format          string
+	IncludeHTML     bool
+	IncludeMarkdown bool
+	IncludeLinks    bool
+}
+
+// MapSite discovers URLs from a sitemap.
+func (s *ScrapeService) MapSite(ctx context.Context, url string, maxDepth int32, maxPages int32, excludePatterns []string) ([]string, error) {
+	result, err := s.registry.Scrape(ctx, &engine.ScrapeRequest{URL: url})
+	if err != nil {
+		return nil, fmt.Errorf("scrape failed: %w", err)
+	}
+
+	entries := parseSitemapXML(result.HTML)
+	links := make([]string, 0, len(entries))
+	for _, e := range entries {
+		links = append(links, e.Loc)
+	}
+
+	if maxDepth <= 0 {
+		maxDepth = 1
+	}
+	if maxDepth > 1 {
+		for _, e := range entries {
+			if strings.HasSuffix(e.Loc, ".xml") {
+				if sub, err := s.registry.Scrape(ctx, &engine.ScrapeRequest{URL: e.Loc}); err == nil {
+					for _, se := range parseSitemapXML(sub.HTML) {
+						links = append(links, se.Loc)
+					}
+				}
+			}
+		}
+	}
+
+	// Apply exclude patterns
+	links = filterStrings(links, excludePatterns)
+
+	if maxPages > 0 && int32(len(links)) > maxPages {
+		links = links[:maxPages]
+	}
+
+	return links, nil
+}
+
+// SearchJobs searches across stored job results.
+func (s *ScrapeService) SearchJobs(ctx context.Context, query, teamID string, limit int32) ([]searchResult, error) {
+	if teamID == "" {
+		teamID = zeroTeamID
+	}
+	if limit <= 0 || limit > 100 {
+		limit = 10
+	}
+
+	results := make([]searchResult, 0)
+	if s.jobs == nil {
+		return results, nil
+	}
+
+	jobs, err := s.jobs.GetJobsByTeamID(ctx, teamID, int(limit*3), 0)
+	if err != nil {
+		return nil, err
+	}
+
+	queryLower := strings.ToLower(query)
+	for _, job := range jobs {
+		rs := string(job.Result)
+		if rs == "" {
+			continue
+		}
+		if strings.Contains(strings.ToLower(rs), queryLower) {
+			score := float64(strings.Count(strings.ToLower(rs), queryLower))
+			snippet := rs
+			if len(snippet) > 200 {
+				snippet = snippet[:200] + "..."
+			}
+			results = append(results, searchResult{
+				Title:   fmt.Sprintf("Job %s", job.ID.String()),
+				URL:     job.Url.String,
+				Snippet: snippet,
+				Score:   score,
+				Meta:    map[string]string{"status": job.Status, "type": job.Type},
+			})
+			if len(results) >= int(limit) {
+				break
+			}
+		}
+	}
+
+	return results, nil
+}
+
+// ExtractData extracts structured data (JSON-LD + microdata) from a URL.
+func (s *ScrapeService) ExtractData(ctx context.Context, url string) (*extractPayload, error) {
+	result, err := s.registry.Scrape(ctx, &engine.ScrapeRequest{URL: url})
+	if err != nil {
+		return nil, fmt.Errorf("scrape failed: %w", err)
+	}
+
+	jsonld := extractJSONLD(result.HTML)
+	microdata := extractMicrodata(result.HTML)
+
+	// Merge microdata into a flat fields map
+	fields := make(map[string]interface{})
+	for k, v := range microdata {
+		fields[k] = v
+	}
+
+	return &extractPayload{
+		URL:       url,
+		Fields:    fields,
+		JSONLD:    jsonld,
+		Engine:    result.Engine,
+		Count:     len(fields) + len(jsonld),
+	}, nil
+}
+
+type extractPayload struct {
+	URL    string                   `json:"url"`
+	Fields map[string]interface{}   `json:"fields"`
+	JSONLD []map[string]interface{} `json:"jsonld"`
+	Engine string                   `json:"engine"`
+	Count  int                      `json:"count"`
+}
+
+// ExtractBatch extracts structured data from multiple URLs concurrently.
+func (s *ScrapeService) ExtractBatch(ctx context.Context, urls []string) []*extractPayload {
+	results := make([]*extractPayload, 0, len(urls))
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, 3)
+
+	for _, url := range urls {
+		wg.Add(1)
+		u := url
+		go func() {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+
+			payload, err := s.ExtractData(ctx, u)
+			mu.Lock()
+			defer mu.Unlock()
+			if err != nil {
+				payload = &extractPayload{URL: u}
+			}
+			results = append(results, payload)
+		}()
+	}
+	wg.Wait()
+
+	return results
+}
+
+// UpdateJobStatus updates a job's status in the database.
+func (s *ScrapeService) UpdateJobStatus(ctx context.Context, jobID, status string) (*gen.Job, error) {
+	if s.jobs == nil {
+		return nil, fmt.Errorf("job store not available")
+	}
+	return s.jobs.UpdateJobStatus(ctx, jobID, status)
+}
+
+// CountJobsByTeamAndStatus returns the count of jobs with a given status.
+func (s *ScrapeService) CountJobsByTeam(ctx context.Context, teamID string) (map[string]int64, error) {
+	if s.jobs == nil {
+		return nil, fmt.Errorf("job store not available")
+	}
+	breakdown := make(map[string]int64)
+	for _, status := range []string{"pending", "processing", "completed", "failed", "cancelled"} {
+		n, err := s.jobs.CountJobsByTeamAndStatus(ctx, teamID, status)
+		if err != nil {
+			return nil, err
+		}
+		breakdown[status] = n
+	}
+	return breakdown, nil
+}
+
+// filterStrings removes strings matching any pattern (simple substring filter).
+func filterStrings(items, patterns []string) []string {
+	if len(patterns) == 0 {
+		return items
+	}
+	result := make([]string, 0, len(items))
+	for _, s := range items {
+		excluded := false
+		for _, p := range patterns {
+			if strings.Contains(s, p) {
+				excluded = true
+				break
+			}
+		}
+		if !excluded {
+			result = append(result, s)
+		}
+	}
+	return result
+}

@@ -1,0 +1,74 @@
+syntax = "proto3";
+
+package zapfetch.v1;
+
+option go_package = "github.com/robinxaix/zapspark/gen/go/zapfetch/v1;zapfetchv1";
+
+// Common message types shared across services
+
+// Metadata about a scraped page
+message Metadata {
+  string title = 1;
+  string description = 2;
+  string language = 3;
+  string source_url = 4;
+  int64 status_code = 5;
+  map<string, string> headers = 6;
+  double scrape_duration_ms = 7;
+}
+
+// Link found in a page
+message Link {
+  string url = 1;
+  string text = 2;
+  bool is_internal = 3;
+}
+
+// Image found in a page
+message Image {
+  string url = 1;
+  string alt = 2;
+  int32 width = 3;
+  int32 height = 4;
+}
+
+// Cost breakdown for an operation
+message Cost {
+  int64 credits = 1;
+  string engine = 2;
+  double duration_ms = 3;
+}
+
+// Error information
+message Error {
+  string code = 1;
+  string message = 2;
+  map<string, string> details = 3;
+}
+
+// Job state enum
+enum JobState {
+  JOB_STATE_UNSPECIFIED = 0;
+  JOB_STATE_PENDING = 1;
+  JOB_STATE_PROCESSING = 2;
+  JOB_STATE_COMPLETED = 3;
+  JOB_STATE_FAILED = 4;
+  JOB_STATE_CANCELLED = 5;
+}
+
+// Output format enum
+enum OutputFormat {
+  OUTPUT_FORMAT_UNSPECIFIED = 0;
+  OUTPUT_FORMAT_MARKDOWN = 1;
+  OUTPUT_FORMAT_HTML = 2;
+  OUTPUT_FORMAT_TEXT = 3;
+  OUTPUT_FORMAT_JSON = 4;
+  OUTPUT_FORMAT_RAW_HTML = 5;
+}
+
+// Proxy configuration
+message ProxyConfig {
+  string url = 1;
+  string username = 2;
+  string password = 3;
+}

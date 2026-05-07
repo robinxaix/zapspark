@@ -1,0 +1,302 @@
+syntax = "proto3";
+
+package zapfetch.v1;
+
+option go_package = "github.com/robinxaix/zapspark/gen/go/zapfetch/v1;zapfetchv1";
+
+import "zapfetch/v1/common.proto";
+
+// ZapfetchService provides scraping, crawling, and search capabilities
+service ZapfetchService {
+  // Scrape a single URL synchronously
+  rpc Scrape(ScrapeRequest) returns (ScrapeResponse);
+  
+  // Scrape a single URL asynchronously (returns job ID)
+  rpc ScrapeAsync(ScrapeRequest) returns (ScrapeAsyncResponse);
+  
+  // Get the status and result of an async scrape job
+  rpc GetScrapeJob(GetScrapeJobRequest) returns (ScrapeJobResponse);
+  
+  // Batch scrape multiple URLs
+  rpc BatchScrape(BatchScrapeRequest) returns (BatchScrapeResponse);
+  
+  // Get batch scrape status
+  rpc GetBatchScrapeJob(GetBatchScrapeJobRequest) returns (BatchScrapeJobResponse);
+  
+  // Crawl a website starting from a URL
+  rpc Crawl(CrawlRequest) returns (CrawlResponse);
+  
+  // Get crawl job status
+  rpc GetCrawlJob(GetCrawlJobRequest) returns (CrawlJobResponse);
+  
+  // Map a website (discover all URLs without scraping content)
+  rpc Map(MapRequest) returns (MapResponse);
+  
+  // Search the web
+  rpc Search(SearchRequest) returns (SearchResponse);
+  
+  // Extract structured data from pages
+  rpc Extract(ExtractRequest) returns (ExtractResponse);
+}
+
+// ScrapeRequest contains all options for scraping a URL
+message ScrapeRequest {
+  string url = 1;
+  
+  // Output format
+  OutputFormat format = 2;
+  
+  // Include raw HTML in response
+  bool include_html = 3;
+  
+  // Include markdown in response
+  bool include_markdown = 4;
+  
+  // Include links in response
+  bool include_links = 5;
+  
+  // Include images in response
+  bool include_images = 6;
+  
+  // Wait for a selector before scraping (for JS-rendered pages)
+  string wait_for_selector = 10;
+  
+  // Timeout in milliseconds
+  int32 timeout_ms = 11;
+  
+  // Remove elements matching these selectors
+  repeated string remove_selectors = 12;
+  
+  // Custom headers to send with the request
+  map<string, string> headers = 13;
+  
+  // Proxy configuration
+  ProxyConfig proxy = 14;
+  
+  // Mobile user agent
+  bool mobile = 15;
+  
+  // Skip SSL verification (use with caution)
+  bool skip_ssl_verify = 16;
+  
+  // Idempotency key for deduplication
+  string idempotency_key = 20;
+}
+
+// ScrapeResponse contains the result of a scrape operation
+message ScrapeResponse {
+  string url = 1;
+  
+  // Output content
+  string markdown = 2;
+  string html = 3;
+  string raw_html = 4;
+  
+  // Extracted data
+  repeated Link links = 5;
+  repeated Image images = 6;
+  
+  // Metadata
+  Metadata metadata = 10;
+  
+  // Cost information
+  Cost cost = 11;
+  
+  // Error (if any)
+  Error error = 12;
+  
+  // Success flag
+  bool success = 13;
+}
+
+// ScrapeAsyncResponse for async scrape operations
+message ScrapeAsyncResponse {
+  string job_id = 1;
+  JobState state = 2;
+}
+
+// GetScrapeJobRequest to query job status
+message GetScrapeJobRequest {
+  string job_id = 1;
+}
+
+// ScrapeJobResponse with job status and result
+message ScrapeJobResponse {
+  string job_id = 1;
+  JobState state = 2;
+  ScrapeResponse result = 3;
+  double progress = 4;  // 0.0 to 1.0
+  int64 created_at_ms = 5;
+  int64 completed_at_ms = 6;
+}
+
+// BatchScrapeRequest for scraping multiple URLs
+message BatchScrapeRequest {
+  repeated string urls = 1;
+  ScrapeRequest options = 2;  // Shared options for all URLs
+  string idempotency_key = 3;
+}
+
+// BatchScrapeResponse for batch operations
+message BatchScrapeResponse {
+  string job_id = 1;
+  JobState state = 2;
+  int32 total = 3;
+}
+
+// GetBatchScrapeJobRequest to query batch job status
+message GetBatchScrapeJobRequest {
+  string job_id = 1;
+}
+
+// BatchScrapeJobResponse with batch job status
+message BatchScrapeJobResponse {
+  string job_id = 1;
+  JobState state = 2;
+  int32 total = 3;
+  int32 completed = 4;
+  int32 failed = 5;
+  repeated ScrapeResponse results = 10;
+  repeated ScrapeResponse errors = 11;
+}
+
+// CrawlRequest for crawling a website
+message CrawlRequest {
+  string url = 1;
+  
+  // Maximum pages to crawl
+  int32 max_pages = 2;
+  
+  // Maximum depth from start URL
+  int32 max_depth = 3;
+  
+  // Include options (same as ScrapeRequest)
+  OutputFormat format = 4;
+  bool include_html = 5;
+  bool include_markdown = 6;
+  bool include_links = 7;
+  
+  // URL patterns to include (regex)
+  repeated string include_patterns = 10;
+  
+  // URL patterns to exclude (regex)
+  repeated string exclude_patterns = 11;
+  
+  // Allow subdomains
+  bool allow_subdomains = 12;
+  
+  // Same options as scrape
+  string wait_for_selector = 13;
+  int32 timeout_ms = 14;
+  map<string, string> headers = 15;
+  ProxyConfig proxy = 16;
+  
+  string idempotency_key = 20;
+}
+
+// CrawlResponse for crawl operations
+message CrawlResponse {
+  string job_id = 1;
+  JobState state = 2;
+  int32 total_pages = 3;
+}
+
+// GetCrawlJobRequest to query crawl job status
+message GetCrawlJobRequest {
+  string job_id = 1;
+}
+
+// CrawlJobResponse with crawl job status
+message CrawlJobResponse {
+  string job_id = 1;
+  JobState state = 2;
+  int32 total_pages = 3;
+  int32 completed_pages = 4;
+  repeated ScrapeResponse results = 10;
+  double progress = 11;
+}
+
+// MapRequest for discovering URLs without scraping
+message MapRequest {
+  string url = 1;
+  
+  // Maximum pages to discover
+  int32 max_pages = 2;
+  
+  // Maximum depth
+  int32 max_depth = 3;
+  
+  // Include/exclude patterns
+  repeated string include_patterns = 4;
+  repeated string exclude_patterns = 5;
+  
+  // Allow subdomains
+  bool allow_subdomains = 6;
+  
+  string idempotency_key = 10;
+}
+
+// MapResponse with discovered URLs
+message MapResponse {
+  string url = 1;
+  repeated string links = 2;
+  int32 total = 3;
+  Metadata metadata = 4;
+}
+
+// SearchRequest for web search
+message SearchRequest {
+  string query = 1;
+  
+  // Number of results
+  int32 limit = 2;
+  
+  // Scrape search results
+  bool scrape_results = 3;
+  
+  // Output format for scraped results
+  OutputFormat format = 4;
+  
+  string idempotency_key = 10;
+}
+
+// SearchResponse with search results
+message SearchResponse {
+  string query = 1;
+  repeated SearchResult results = 2;
+  int32 total = 3;
+}
+
+// SearchResult from web search
+message SearchResult {
+  string url = 1;
+  string title = 2;
+  string description = 3;
+  ScrapeResponse scraped_content = 4;  // If scrape_results = true
+}
+
+// ExtractRequest for structured data extraction
+message ExtractRequest {
+  repeated string urls = 1;
+  
+  // JSON schema for extraction
+  string schema = 2;
+  
+  // Natural language prompt for extraction
+  string prompt = 3;
+  
+  string idempotency_key = 10;
+}
+
+// ExtractResponse with extracted data
+message ExtractResponse {
+  repeated ExtractResult results = 1;
+  int32 total = 2;
+}
+
+// ExtractResult from a single URL
+message ExtractResult {
+  string url = 1;
+  string data = 2;  // JSON string
+  Error error = 3;
+}

@@ -1,0 +1,51 @@
+# =============================================================================
+# ZapFetch API Server — HTTP + gRPC
+# =============================================================================
+# Build:
+#   docker build -f Dockerfile.api -t zapfetch-api .
+# Run:
+#   docker run -p 3002:3002 -p 3003:3003 \
+#     -e DATABASE_URL=postgres://... \
+#     -e REDIS_URL=redis://... \
+#     -e ZAPFETCH_API_KEYS=zf_key1,zf_key2 \
+#     -e SCRAPE_ROD_ENABLED=true \
+#     zapfetch-api
+# =============================================================================
+
+# ---- Build stage -----------------------------------------------------------
+FROM golang:1.26-bookworm AS build
+
+WORKDIR /src
+
+# Cache module downloads
+COPY go.mod go.sum ./
+RUN go mod download
+
+# Copy source and build
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/api ./cmd/api
+
+# ---- Runtime stage ---------------------------------------------------------
+FROM debian:bookworm-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    chromium \
+    && rm -rf /var/lib/apt/lists/*
+
+# Tell Rod where to find Chromium
+ENV CHROME_BIN=/usr/bin/chromium
+
+RUN groupadd -r zapfetch && useradd -r -g zapfetch -d /app zapfetch
+
+COPY --from=build /out/api /app/api
+COPY configs/ /app/configs/
+
+RUN chown -R zapfetch:zapfetch /app
+
+USER zapfetch
+WORKDIR /app
+
+EXPOSE 3002 3003
+
+ENTRYPOINT ["/app/api"]

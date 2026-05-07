@@ -1,0 +1,28 @@
+# Zapfetch 配置文件
+# 优先级: 环境变量 > config.yaml
+
+server:
+  host: "0.0.0.0"
+  port: 3002
+
+database:
+  url: "${DATABASE_URL}"
+  max_conns: 20
+
+redis:
+  url: "${REDIS_URL:-redis://localhost:6379}"
+  pool_size: 100
+
+browser:
+  headless: true
+  max_pages: 10
+  timeout_seconds: 30
+
+queue:
+  stream: "zapfetch:jobs"
+  group: "workers"
+  consumer: "worker-1"
+
+logging:
+  level: "${LOG_LEVEL:-info}"
+  format: "${LOG_FORMAT:-json}"

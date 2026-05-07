@@ -1,0 +1,89 @@
+version: "3.9"
+
+services:
+  # ---- PostgreSQL -----------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: zapfetch
+      POSTGRES_USER: zapfetch
+      POSTGRES_PASSWORD: zapfetch
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zapfetch"]
+      interval: 3s
+      retries: 10
+
+  # ---- Redis ----------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 10
+
+  # ---- DB migrations (run-once) ---------------------------------------------
+  # TODO: uncomment after creating db/migrations/
+  # migrate:
+  #   image: migrate/migrate:v4
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   volumes:
+  #     - ./db/migrations:/migrations
+  #   command:
+  #     - -path=/migrations
+  #     - -database=postgres://zapfetch:zapfetch@postgres:5432/zapfetch?sslmode=disable
+  #     - up
+  #   restart: "no"
+
+  # ---- API Server (HTTP :3002 + gRPC :3003) --------------------------------
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    ports:
+      - "3002:3002"
+      - "3003:3003"
+    environment:
+      DATABASE_URL: postgres://zapfetch:zapfetch@postgres:5432/zapfetch?sslmode=disable
+      REDIS_URL: redis://redis:6379
+      SCRAPE_ROD_ENABLED: "true"
+      ZAPFETCH_API_KEYS: zf_local_dev_key
+      ENVIRONMENT: development
+      LOG_FORMAT: text
+      LOG_LEVEL: debug
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ---- Worker ---------------------------------------------------------------
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    environment:
+      DATABASE_URL: postgres://zapfetch:zapfetch@postgres:5432/zapfetch?sslmode=disable
+      REDIS_URL: redis://redis:6379
+      SCRAPE_ROD_ENABLED: "true"
+      WORKER_COUNT: "2"
+      ENVIRONMENT: development
+      LOG_FORMAT: text
+      LOG_LEVEL: debug
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:

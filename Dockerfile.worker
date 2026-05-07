@@ -1,0 +1,46 @@
+# =============================================================================
+# ZapFetch Worker — Redis Streams job processor
+# =============================================================================
+# Build:
+#   docker build -f Dockerfile.worker -t zapfetch-worker .
+# Run:
+#   docker run \
+#     -e DATABASE_URL=postgres://... \
+#     -e REDIS_URL=redis://... \
+#     -e SCRAPE_ROD_ENABLED=true \
+#     -e WORKER_COUNT=4 \
+#     zapfetch-worker
+# =============================================================================
+
+# ---- Build stage -----------------------------------------------------------
+FROM golang:1.26-bookworm AS build
+
+WORKDIR /src
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/worker ./cmd/worker
+
+# ---- Runtime stage ---------------------------------------------------------
+FROM debian:bookworm-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    chromium \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV CHROME_BIN=/usr/bin/chromium
+
+RUN groupadd -r zapfetch && useradd -r -g zapfetch -d /app zapfetch
+
+COPY --from=build /out/worker /app/worker
+COPY configs/ /app/configs/
+
+RUN chown -R zapfetch:zapfetch /app
+
+USER zapfetch
+WORKDIR /app
+
+ENTRYPOINT ["/app/worker"]

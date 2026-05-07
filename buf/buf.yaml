@@ -1,0 +1,11 @@
+version: v2
+breaking:
+  use:
+    - FILE
+lint:
+  use:
+    - DEFAULT
+  except:
+    - PACKAGE_VERSION_SUFFIX
+modules:
+  - path: proto

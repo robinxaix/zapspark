@@ -1,0 +1,29 @@
+# =============================================================================
+# ZapFetch CLI — lightweight one-shot scraper (no DB/Redis/browser)
+# =============================================================================
+# Build:
+#   docker build -f Dockerfile.fetch -t zapfetch-cli .
+# Run:
+#   docker run zapfetch-cli -url https://example.com
+#   docker run zapfetch-cli -url https://example.com -format json
+#   docker run zapfetch-cli -url https://spa-site.com -wait-for "#app"
+# =============================================================================
+
+# ---- Build stage -----------------------------------------------------------
+FROM golang:1.26-bookworm AS build
+
+WORKDIR /src
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/fetch ./cmd/fetch
+
+# ---- Runtime stage ---------------------------------------------------------
+FROM gcr.io/distroless/static-debian12:nonroot
+
+COPY --from=build /out/fetch /app/fetch
+
+WORKDIR /app
+ENTRYPOINT ["/app/fetch"]
