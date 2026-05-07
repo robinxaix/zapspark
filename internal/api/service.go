@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/google/uuid"
+	zapfetchv1 "github.com/robinxaix/zapspark/gen/go/zapfetch/v1"
 	"github.com/robinxaix/zapspark/internal/db"
 	"github.com/robinxaix/zapspark/internal/db/gen"
 	"github.com/robinxaix/zapspark/internal/queue"
@@ -37,27 +38,164 @@ func (s *ScrapeService) Queue() *queue.Queue { return s.q }
 func (s *ScrapeService) Jobs() *db.JobsRepository { return s.jobs }
 
 // Scrape performs a synchronous single-URL scrape.
-func (s *ScrapeService) Scrape(ctx context.Context, url string, headers map[string]string, timeout int, waitFor string, removeSelectors []string) (*engine.ScrapeResult, error) {
-	return s.registry.Scrape(ctx, &engine.ScrapeRequest{
+// It accepts a zapfetchv1.ScrapeRequest (Firecrawl-aligned) and returns zapfetchv1.ScrapeResponse.
+func (s *ScrapeService) Scrape(ctx context.Context, req *zapfetchv1.ScrapeRequest) (*zapfetchv1.ScrapeResponse, error) {
+	url := req.Url
+	if url == "" {
+		return nil, fmt.Errorf("url is required")
+	}
+
+	// Map proto request to engine request
+	h := req.Headers
+	if h == nil {
+		h = make(map[string]string)
+	}
+
+	timeout := int(req.Timeout)
+	if timeout == 0 {
+		timeout = 60000 // default 60s
+	}
+
+	waitFor := ""
+	if req.WaitFor > 0 {
+		waitFor = fmt.Sprintf("@wait:%dms", req.WaitFor)
+	}
+	if req.WaitForSelector != "" {
+		waitFor = req.WaitForSelector
+	}
+
+	removeSelectors := req.RemoveSelectors
+	if removeSelectors == nil {
+		removeSelectors = []string{}
+	}
+
+	result, err := s.registry.Scrape(ctx, &engine.ScrapeRequest{
 		URL:             url,
-		Headers:         headers,
+		Headers:         h,
 		Timeout:         timeout,
 		WaitForSelector: waitFor,
 		RemoveSelectors: removeSelectors,
 	})
+	if err != nil {
+		return &zapfetchv1.ScrapeResponse{
+			Url:     url,
+			Success: false,
+			Error:   &zapfetchv1.Error{Code: "SCRAPE_FAILED", Message: err.Error()},
+		}, nil
+	}
+
+	// Determine primary format for direct fields
+	primaryFormat := zapfetchv1.FormatType_FORMAT_TYPE_MARKDOWN
+	hasFormatField := false
+	for _, f := range req.Formats {
+		if !hasFormatField || f.Type != zapfetchv1.FormatType_FORMAT_TYPE_UNSPECIFIED {
+			primaryFormat = f.Type
+			hasFormatField = true
+		}
+	}
+
+	// Build response based on requested formats
+	resp := &zapfetchv1.ScrapeResponse{
+		Url:     url,
+		Success: true,
+		Metadata: &zapfetchv1.Metadata{
+			StatusCode: 200,
+			SourceUrl:  url,
+		},
+		Cost: &zapfetchv1.Cost{Credits: 1, Engine: result.Engine},
+	}
+
+	if result.Engine != "" {
+		resp.Cost.Engine = result.Engine
+	}
+
+	// Set content based on primary format
+	switch primaryFormat {
+	case zapfetchv1.FormatType_FORMAT_TYPE_HTML:
+		resp.Html = result.HTML
+	case zapfetchv1.FormatType_FORMAT_TYPE_RAW_HTML:
+		resp.RawHtml = result.HTML
+	case zapfetchv1.FormatType_FORMAT_TYPE_TEXT:
+		resp.Text = stripHTML(result.HTML)
+	default:
+		resp.Markdown = result.Markdown
+	}
+
+	// Always include raw HTML if requested
+	if hasFormat(zapfetchv1.FormatType_FORMAT_TYPE_HTML, req.Formats) {
+		resp.Html = result.HTML
+	}
+	if hasFormat(zapfetchv1.FormatType_FORMAT_TYPE_RAW_HTML, req.Formats) {
+		resp.RawHtml = result.HTML
+	}
+	if hasFormat(zapfetchv1.FormatType_FORMAT_TYPE_MARKDOWN, req.Formats) {
+		resp.Markdown = result.Markdown
+	}
+	if hasFormat(zapfetchv1.FormatType_FORMAT_TYPE_LINKS, req.Formats) {
+		for _, l := range result.Links {
+			resp.Links = append(resp.Links, &zapfetchv1.Link{Url: l})
+		}
+	}
+	if hasFormat(zapfetchv1.FormatType_FORMAT_TYPE_IMAGES, req.Formats) {
+		for _, img := range result.Images {
+			resp.Images = append(resp.Images, &zapfetchv1.Image{Url: img})
+		}
+	}
+
+	// Metadata
+	if title, ok := result.Metadata["title"]; ok {
+		resp.Metadata.Title = title
+	}
+	if desc, ok := result.Metadata["description"]; ok {
+		resp.Metadata.Description = desc
+	}
+
+	_ = req // suppress unused warning for now
+
+	return resp, nil
+}
+
+func hasFormat(ft zapfetchv1.FormatType, formats []*zapfetchv1.Format) bool {
+	if len(formats) == 0 {
+		return false // no formats requested
+	}
+	for _, f := range formats {
+		if f != nil && f.Type == ft {
+			return true
+		}
+	}
+	return false
+}
+
+func stripHTML(html string) string {
+	// Simple HTML tag stripper
+	result := html
+	for {
+		start := strings.Index(result, "<")
+		if start == -1 {
+			break
+		}
+		end := strings.Index(result[start:], ">")
+		if end == -1 {
+			break
+		}
+		result = result[:start] + result[start+end+1:]
+	}
+	return strings.TrimSpace(result)
 }
 
 // ScrapeAsync creates a pending job, enqueues to Redis, and returns the job ID.
-func (s *ScrapeService) ScrapeAsync(ctx context.Context, url string, headers map[string]string, timeoutMs int32, waitFor string, removeSelectors []string, teamID string) (string, error) {
+func (s *ScrapeService) ScrapeAsync(ctx context.Context, req *zapfetchv1.ScrapeRequest, teamID string) (string, error) {
 	jobID := uuid.New().String()
+	url := req.Url
 
 	if s.q != nil {
 		payload := map[string]interface{}{
 			"url":              url,
-			"headers":          headers,
-			"timeout_ms":       timeoutMs,
-			"wait_for":         waitFor,
-			"remove_selectors": removeSelectors,
+			"headers":          req.Headers,
+			"timeout":          req.Timeout,
+			"wait_for":         req.WaitFor,
+			"remove_selectors": req.RemoveSelectors,
 		}
 		if _, err := s.q.Enqueue(ctx, &queue.Job{ID: jobID, Type: "scrape", Payload: payload}); err != nil {
 			return "", fmt.Errorf("enqueue: %w", err)

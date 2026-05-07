@@ -39,51 +39,109 @@ service ZapfetchService {
   rpc Extract(ExtractRequest) returns (ExtractResponse);
 }
 
-// ScrapeRequest contains all options for scraping a URL
+// ============================================================================
+// ScrapeRequest — aligned with Firecrawl v2 POST /scrape
+// ============================================================================
+
 message ScrapeRequest {
+  // The URL to scrape (required)
   string url = 1;
   
-  // Output format
-  OutputFormat format = 2;
+  // ---- Format & Output ----
   
-  // Include raw HTML in response
-  bool include_html = 3;
+  // Desired output formats. Multiple formats can be requested simultaneously.
+  // e.g. [{type: MARKDOWN}, {type: SCREENSHOT, screenshot: {full_page: true}}]
+  repeated Format formats = 2;
   
-  // Include markdown in response
-  bool include_markdown = 4;
+  // ---- Content Controls ----
   
-  // Include links in response
-  bool include_links = 5;
+  // Only return the main content (exclude headers/navs/footers). Default true.
+  bool only_main_content = 3;
   
-  // Include images in response
-  bool include_images = 6;
+  // Beta: LLM-based cleaning pass over markdown output. Default false.
+  bool only_clean_content = 4;
   
-  // Wait for a selector before scraping (for JS-rendered pages)
-  string wait_for_selector = 10;
+  // HTML tags to include
+  repeated string include_tags = 5;
   
-  // Timeout in milliseconds
-  int32 timeout_ms = 11;
+  // HTML tags to exclude
+  repeated string exclude_tags = 6;
   
-  // Remove elements matching these selectors
+  // ---- Caching ----
+  
+  // Use cached version if younger than this age in milliseconds. Default 172800000 (2 days).
+  int64 max_age = 7;
+  
+  // Cache-only mode: never trigger a fresh scrape. Minimum age in ms.
+  int64 min_age = 8;
+  
+  // ---- Timing ----
+  
+  // Wait this many milliseconds before fetching content (in addition to smart wait).
+  int32 wait_for = 10;
+  
+  // Timeout in milliseconds (1000..300000). Default 60000.
+  int32 timeout = 11;
+  
+  // Remove elements matching these CSS selectors
   repeated string remove_selectors = 12;
   
-  // Custom headers to send with the request
+  // Custom headers to send
   map<string, string> headers = 13;
   
-  // Proxy configuration
-  ProxyConfig proxy = 14;
+  // Proxy tier
+  ProxyMode proxy = 14;
   
-  // Mobile user agent
+  // ---- Environment ----
+  
+  // Emulate a mobile device
   bool mobile = 15;
   
-  // Skip SSL verification (use with caution)
-  bool skip_ssl_verify = 16;
+  // Skip TLS certificate verification
+  bool skip_tls_verification = 16;
+  
+  // Geo-targeting location settings
+  Location location = 17;
+  
+  // ---- Post-processing ----
+  
+  // Remove base64 images from markdown output. Default true.
+  bool remove_base64_images = 18;
+  
+  // Enable ad-blocking and cookie popup blocking. Default true.
+  bool block_ads = 19;
+  
+  // ---- Browser Actions ----
+  
+  // Actions to perform on the page before grabbing content.
+  repeated Action actions = 20;
+  
+  // ---- File Processing ----
+  
+  // File parsers (PDF extraction, etc.)
+  repeated Parser parsers = 21;
+  
+  // ---- Advanced ----
   
   // Idempotency key for deduplication
-  string idempotency_key = 20;
+  string idempotency_key = 30;
+  
+  // DEPRECATED (kept for backward compatibility)
+  OutputFormat format = 100 [deprecated = true];
+  bool include_html = 101 [deprecated = true];
+  bool include_markdown = 102 [deprecated = true];
+  bool include_links = 103 [deprecated = true];
+  bool include_images = 104 [deprecated = true];
+  string wait_for_selector = 105 [deprecated = true];
+  int32 timeout_ms = 106 [deprecated = true];
+  ProxyConfig proxy_config = 107 [deprecated = true];
+  bool skip_ssl_verify = 108 [deprecated = true];
 }
 
-// ScrapeResponse contains the result of a scrape operation
+// ============================================================================
+// ScrapeResponse — aligned with Firecrawl v2 scrape response
+// ============================================================================
+
 message ScrapeResponse {
   string url = 1;
   
@@ -91,10 +149,13 @@ message ScrapeResponse {
   string markdown = 2;
   string html = 3;
   string raw_html = 4;
+  string text = 5;
+  string screenshot = 6;     // base64-encoded screenshot if requested
+  string summary = 7;        // AI summary if requested
   
   // Extracted data
-  repeated Link links = 5;
-  repeated Image images = 6;
+  repeated Link links = 8;
+  repeated Image images = 9;
   
   // Metadata
   Metadata metadata = 10;
@@ -107,7 +168,14 @@ message ScrapeResponse {
   
   // Success flag
   bool success = 13;
+  
+  // Results from browser actions (screenshots, pdfs)
+  ActionsResult actions_result = 14;
 }
+
+// ============================================================================
+// Async Scrape
+// ============================================================================
 
 // ScrapeAsyncResponse for async scrape operations
 message ScrapeAsyncResponse {
@@ -130,11 +198,31 @@ message ScrapeJobResponse {
   int64 completed_at_ms = 6;
 }
 
-// BatchScrapeRequest for scraping multiple URLs
+// ============================================================================
+// Batch Scrape
+// ============================================================================
+
+// BatchScrapeRequest for scraping multiple URLs (aligned with Firecrawl)
 message BatchScrapeRequest {
   repeated string urls = 1;
-  ScrapeRequest options = 2;  // Shared options for all URLs
-  string idempotency_key = 3;
+  
+  // Shared scrape options for all URLs (uses full ScrapeRequest fields)
+  // Only formats, only_main_content, actions, etc. are relevant here.
+  ScrapeRequest scrape_options = 2;
+  
+  // Webhook specification
+  Webhook webhook = 3;
+  
+  // Maximum concurrent scrapes
+  int32 max_concurrency = 4;
+  
+  // Ignore invalid URLs instead of failing entire batch. Default true.
+  bool ignore_invalid_urls = 5;
+  
+  string idempotency_key = 10;
+  
+  // DEPRECATED
+  ScrapeRequest options = 100 [deprecated = true];
 }
 
 // BatchScrapeResponse for batch operations
@@ -157,56 +245,106 @@ message BatchScrapeJobResponse {
   int32 completed = 4;
   int32 failed = 5;
   repeated ScrapeResponse results = 10;
-  repeated ScrapeResponse errors = 11;
 }
 
-// CrawlRequest for crawling a website
+// BatchScrapeErrorsResponse for batch error details
+message BatchScrapeErrorsResponse {
+  string job_id = 1;
+  repeated ScrapeError errors = 2;
+}
+
+// ScrapeError describes a failed scrape
+message ScrapeError {
+  string url = 1;
+  string error = 2;
+  int32 status_code = 3;
+  int64 timestamp_ms = 4;
+}
+
+// ============================================================================
+// Crawl — aligned with Firecrawl v2 POST /crawl
+// ============================================================================
+
 message CrawlRequest {
   string url = 1;
   
-  // Maximum pages to crawl
-  int32 max_pages = 2;
+  // Natural language prompt to generate crawl parameters
+  string prompt = 2;
   
-  // Maximum depth from start URL
-  int32 max_depth = 3;
+  // Pathname regex patterns to exclude
+  repeated string exclude_paths = 3;
   
-  // Include options (same as ScrapeRequest)
-  OutputFormat format = 4;
-  bool include_html = 5;
-  bool include_markdown = 6;
-  bool include_links = 7;
+  // Pathname regex patterns to include
+  repeated string include_paths = 4;
   
-  // URL patterns to include (regex)
-  repeated string include_patterns = 10;
+  // Maximum discovery depth (0 = root only)
+  int32 max_discovery_depth = 5;
   
-  // URL patterns to exclude (regex)
-  repeated string exclude_patterns = 11;
+  // Sitemap mode: skip/include/only (default "include")
+  string sitemap = 6;
+  
+  // Do not re-scrape same path with different query params
+  bool ignore_query_parameters = 7;
+  
+  // Match include/exclude patterns against full URL
+  bool regex_on_full_url = 8;
+  
+  // Maximum number of pages to crawl (default 10000)
+  int32 limit = 9;
+  
+  // Allow crawling sibling/parent URLs
+  bool crawl_entire_domain = 10;
+  
+  // Allow following external links
+  bool allow_external_links = 11;
   
   // Allow subdomains
   bool allow_subdomains = 12;
   
-  // Same options as scrape
-  string wait_for_selector = 13;
-  int32 timeout_ms = 14;
-  map<string, string> headers = 15;
-  ProxyConfig proxy = 16;
+  // Ignore robots.txt (Enterprise only)
+  bool ignore_robots_txt = 13;
+  
+  // Custom User-Agent for robots.txt (Enterprise only)
+  string robots_user_agent = 14;
+  
+  // Delay in seconds between scrapes
+  double delay = 15;
+  
+  // Maximum concurrent scrapes
+  int32 max_concurrency = 16;
+  
+  // Webhook specification
+  Webhook webhook = 17;
+  
+  // Full scrape options applied to each page
+  ScrapeRequest scrape_options = 18;
   
   string idempotency_key = 20;
+  
+  // DEPRECATED
+  int32 max_pages = 100 [deprecated = true];
+  int32 max_depth = 101 [deprecated = true];
+  OutputFormat format = 102 [deprecated = true];
+  bool include_html = 103 [deprecated = true];
+  bool include_markdown = 104 [deprecated = true];
+  bool include_links = 105 [deprecated = true];
+  repeated string include_patterns = 106 [deprecated = true];
+  repeated string exclude_patterns = 107 [deprecated = true];
+  string wait_for_selector = 108 [deprecated = true];
+  int32 timeout_ms = 109 [deprecated = true];
+  ProxyConfig proxy_config = 110 [deprecated = true];
 }
 
-// CrawlResponse for crawl operations
 message CrawlResponse {
   string job_id = 1;
   JobState state = 2;
   int32 total_pages = 3;
 }
 
-// GetCrawlJobRequest to query crawl job status
 message GetCrawlJobRequest {
   string job_id = 1;
 }
 
-// CrawlJobResponse with crawl job status
 message CrawlJobResponse {
   string job_id = 1;
   JobState state = 2;
@@ -216,85 +354,138 @@ message CrawlJobResponse {
   double progress = 11;
 }
 
-// MapRequest for discovering URLs without scraping
+// CrawlErrorsResponse for crawl error details
+message CrawlErrorsResponse {
+  string job_id = 1;
+  repeated ScrapeError errors = 2;
+}
+
+// ============================================================================
+// Map — aligned with Firecrawl v2 POST /map
+// ============================================================================
+
 message MapRequest {
   string url = 1;
   
-  // Maximum pages to discover
-  int32 max_pages = 2;
+  // Keyword search to order results by relevance
+  string search = 2;
   
-  // Maximum depth
-  int32 max_depth = 3;
+  // Sitemap mode: skip/include/only (default "include")
+  string sitemap = 3;
   
-  // Include/exclude patterns
-  repeated string include_patterns = 4;
-  repeated string exclude_patterns = 5;
+  // Include subdomains
+  bool include_subdomains = 4;
   
-  // Allow subdomains
-  bool allow_subdomains = 6;
+  // Ignore query parameters in URLs
+  bool ignore_query_parameters = 5;
+  
+  // Bypass sitemap cache
+  bool ignore_cache = 6;
+  
+  // Maximum number of links (default 5000)
+  int32 limit = 7;
+  
+  // Timeout in milliseconds
+  int32 timeout = 8;
+  
+  // Geo-targeting
+  Location location = 9;
   
   string idempotency_key = 10;
+  
+  // DEPRECATED
+  int32 max_pages = 100 [deprecated = true];
+  int32 max_depth = 101 [deprecated = true];
+  repeated string include_patterns = 102 [deprecated = true];
+  repeated string exclude_patterns = 103 [deprecated = true];
+  bool allow_subdomains = 104 [deprecated = true];
 }
 
-// MapResponse with discovered URLs
+// MapEntry for a single discovered URL
+message MapEntry {
+  string url = 1;
+  string title = 2;
+  string description = 3;
+}
+
 message MapResponse {
   string url = 1;
-  repeated string links = 2;
+  repeated MapEntry links = 2;  // Changed from string to MapEntry for Firecrawl compat
   int32 total = 3;
   Metadata metadata = 4;
 }
 
-// SearchRequest for web search
+// ============================================================================
+// Search — aligned with Firecrawl v2 POST /search
+// ============================================================================
+
 message SearchRequest {
   string query = 1;
   
-  // Number of results
+  // Maximum results (default 10, max 100)
   int32 limit = 2;
   
-  // Scrape search results
-  bool scrape_results = 3;
+  // Sources to search: web, images, news (default ["web"])
+  repeated string sources = 3;
   
-  // Output format for scraped results
-  OutputFormat format = 4;
+  // Categories: github, research, pdf
+  repeated string categories = 4;
   
-  string idempotency_key = 10;
+  // Restrict to these domains
+  repeated string include_domains = 5;
+  
+  // Exclude these domains
+  repeated string exclude_domains = 6;
+  
+  // Time-based search (e.g. "qdr:d", "qdr:w", "qdr:m")
+  string tbs = 7;
+  
+  // Geo-targeting location
+  string location = 8;
+  
+  // ISO country code
+  string country = 9;
+  
+  // Scrape full content for each result
+  ScrapeRequest scrape_options = 10;
+  
+  string idempotency_key = 20;
+  
+  // DEPRECATED
+  bool scrape_results = 100 [deprecated = true];
+  OutputFormat format = 101 [deprecated = true];
 }
 
-// SearchResponse with search results
 message SearchResponse {
   string query = 1;
   repeated SearchResult results = 2;
   int32 total = 3;
 }
 
-// SearchResult from web search
 message SearchResult {
   string url = 1;
   string title = 2;
   string description = 3;
-  ScrapeResponse scraped_content = 4;  // If scrape_results = true
+  string category = 4;  // github, research, pdf, web
+  ScrapeResponse scraped_content = 5;
 }
 
-// ExtractRequest for structured data extraction
+// ============================================================================
+// Extract
+// ============================================================================
+
 message ExtractRequest {
   repeated string urls = 1;
-  
-  // JSON schema for extraction
   string schema = 2;
-  
-  // Natural language prompt for extraction
   string prompt = 3;
-  
   string idempotency_key = 10;
 }
 
-// ExtractResponse with extracted data
 message ExtractResponse {
   repeated ExtractResult results = 1;
   int32 total = 2;
 }
 
-// ExtractResult from a single URL
 message ExtractResult {
   string url = 1;
   string data = 2;  // JSON string

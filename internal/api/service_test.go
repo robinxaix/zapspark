@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	zapfetchv1 "github.com/robinxaix/zapspark/gen/go/zapfetch/v1"
 	"github.com/robinxaix/zapspark/internal/scrape/engine"
 )
 
@@ -18,14 +19,21 @@ func newTestService(t *testing.T) *ScrapeService {
 func TestScrapeService_Scrape(t *testing.T) {
 	svc := newTestService(t)
 
-	result, err := svc.Scrape(context.Background(), "https://example.com", nil, 15000, "", nil)
+	result, err := svc.Scrape(context.Background(), &zapfetchv1.ScrapeRequest{
+		Url:     "https://example.com",
+		Timeout: 15000,
+		Formats: []*zapfetchv1.Format{
+			{Type: zapfetchv1.FormatType_FORMAT_TYPE_HTML},
+			{Type: zapfetchv1.FormatType_FORMAT_TYPE_MARKDOWN},
+		},
+	})
 	if err != nil {
 		t.Fatalf("Scrape failed: %v", err)
 	}
-	if result.URL == "" {
-		t.Error("expected URL in result")
+	if result.Url == "" {
+		t.Error("expected url in result")
 	}
-	if result.HTML == "" {
+	if result.Html == "" {
 		t.Error("expected HTML in result")
 	}
 	if result.Markdown == "" {
@@ -36,9 +44,15 @@ func TestScrapeService_Scrape(t *testing.T) {
 func TestScrapeService_Scrape_InvalidURL(t *testing.T) {
 	svc := newTestService(t)
 
-	_, err := svc.Scrape(context.Background(), "not-a-valid-url", nil, 5000, "", nil)
-	if err == nil {
-		t.Error("expected error for invalid URL")
+	result, err := svc.Scrape(context.Background(), &zapfetchv1.ScrapeRequest{Url: "not-a-valid-url", Timeout: 5000})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if result.Success {
+		t.Error("expected success=false for invalid URL")
+	}
+	if result.Error == nil || result.Error.Code == "" {
+		t.Error("expected error info")
 	}
 }
 
@@ -46,7 +60,7 @@ func TestScrapeService_Scrape_EmptyURL(t *testing.T) {
 	svc := newTestService(t)
 
 	// Engine will fail on empty URL
-	_, err := svc.Scrape(context.Background(), "", nil, 5000, "", nil)
+	_, err := svc.Scrape(context.Background(), &zapfetchv1.ScrapeRequest{Url: "", Timeout: 5000})
 	if err == nil {
 		t.Error("expected error for empty URL")
 	}
@@ -134,7 +148,7 @@ func TestScrapeService_BatchScrapeAsync_NoQueue(t *testing.T) {
 func TestScrapeService_ScrapeAsync_NoQueue(t *testing.T) {
 	svc := newTestService(t)
 
-	jobID, err := svc.ScrapeAsync(context.Background(), "https://example.com", nil, 15000, "", nil, "")
+	jobID, err := svc.ScrapeAsync(context.Background(), &zapfetchv1.ScrapeRequest{Url: "https://example.com", Timeout: 15000}, "")
 	if err != nil {
 		t.Fatalf("ScrapeAsync failed: %v", err)
 	}
@@ -302,14 +316,18 @@ func TestScrapeService_Scrape_WithMetadata(t *testing.T) {
 	// Test that scraping a real page returns some metadata
 	svc := newTestService(t)
 
-	result, err := svc.Scrape(context.Background(), "https://httpbin.org/html", nil, 10000, "", nil)
+	result, err := svc.Scrape(context.Background(), &zapfetchv1.ScrapeRequest{
+		Url:     "https://httpbin.org/html",
+		Timeout: 10000,
+		Formats: []*zapfetchv1.Format{{Type: zapfetchv1.FormatType_FORMAT_TYPE_HTML}},
+	})
 	if err != nil {
 		t.Fatalf("Scrape failed: %v", err)
 	}
-	if result.HTML == "" {
+	if result.Html == "" {
 		t.Error("expected HTML content")
 	}
-	if !strings.Contains(result.HTML, "<html") && !strings.Contains(result.HTML, "<HTML") {
+	if !strings.Contains(result.Html, "<html") && !strings.Contains(result.Html, "<HTML") {
 		t.Error("expected HTML to contain <html> tag")
 	}
 }

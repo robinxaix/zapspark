@@ -21,38 +21,73 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// ScrapeRequest contains all options for scraping a URL
 type ScrapeRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	Url   string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
-	// Output format
-	Format OutputFormat `protobuf:"varint,2,opt,name=format,proto3,enum=zapfetch.v1.OutputFormat" json:"format,omitempty"`
-	// Include raw HTML in response
-	IncludeHtml bool `protobuf:"varint,3,opt,name=include_html,json=includeHtml,proto3" json:"include_html,omitempty"`
-	// Include markdown in response
-	IncludeMarkdown bool `protobuf:"varint,4,opt,name=include_markdown,json=includeMarkdown,proto3" json:"include_markdown,omitempty"`
-	// Include links in response
-	IncludeLinks bool `protobuf:"varint,5,opt,name=include_links,json=includeLinks,proto3" json:"include_links,omitempty"`
-	// Include images in response
-	IncludeImages bool `protobuf:"varint,6,opt,name=include_images,json=includeImages,proto3" json:"include_images,omitempty"`
-	// Wait for a selector before scraping (for JS-rendered pages)
-	WaitForSelector string `protobuf:"bytes,10,opt,name=wait_for_selector,json=waitForSelector,proto3" json:"wait_for_selector,omitempty"`
-	// Timeout in milliseconds
-	TimeoutMs int32 `protobuf:"varint,11,opt,name=timeout_ms,json=timeoutMs,proto3" json:"timeout_ms,omitempty"`
-	// Remove elements matching these selectors
+	// The URL to scrape (required)
+	Url string `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	// Desired output formats. Multiple formats can be requested simultaneously.
+	// e.g. [{type: MARKDOWN}, {type: SCREENSHOT, screenshot: {full_page: true}}]
+	Formats []*Format `protobuf:"bytes,2,rep,name=formats,proto3" json:"formats,omitempty"`
+	// Only return the main content (exclude headers/navs/footers). Default true.
+	OnlyMainContent bool `protobuf:"varint,3,opt,name=only_main_content,json=onlyMainContent,proto3" json:"only_main_content,omitempty"`
+	// Beta: LLM-based cleaning pass over markdown output. Default false.
+	OnlyCleanContent bool `protobuf:"varint,4,opt,name=only_clean_content,json=onlyCleanContent,proto3" json:"only_clean_content,omitempty"`
+	// HTML tags to include
+	IncludeTags []string `protobuf:"bytes,5,rep,name=include_tags,json=includeTags,proto3" json:"include_tags,omitempty"`
+	// HTML tags to exclude
+	ExcludeTags []string `protobuf:"bytes,6,rep,name=exclude_tags,json=excludeTags,proto3" json:"exclude_tags,omitempty"`
+	// Use cached version if younger than this age in milliseconds. Default 172800000 (2 days).
+	MaxAge int64 `protobuf:"varint,7,opt,name=max_age,json=maxAge,proto3" json:"max_age,omitempty"`
+	// Cache-only mode: never trigger a fresh scrape. Minimum age in ms.
+	MinAge int64 `protobuf:"varint,8,opt,name=min_age,json=minAge,proto3" json:"min_age,omitempty"`
+	// Wait this many milliseconds before fetching content (in addition to smart wait).
+	WaitFor int32 `protobuf:"varint,10,opt,name=wait_for,json=waitFor,proto3" json:"wait_for,omitempty"`
+	// Timeout in milliseconds (1000..300000). Default 60000.
+	Timeout int32 `protobuf:"varint,11,opt,name=timeout,proto3" json:"timeout,omitempty"`
+	// Remove elements matching these CSS selectors
 	RemoveSelectors []string `protobuf:"bytes,12,rep,name=remove_selectors,json=removeSelectors,proto3" json:"remove_selectors,omitempty"`
-	// Custom headers to send with the request
+	// Custom headers to send
 	Headers map[string]string `protobuf:"bytes,13,rep,name=headers,proto3" json:"headers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	// Proxy configuration
-	Proxy *ProxyConfig `protobuf:"bytes,14,opt,name=proxy,proto3" json:"proxy,omitempty"`
-	// Mobile user agent
+	// Proxy tier
+	Proxy ProxyMode `protobuf:"varint,14,opt,name=proxy,proto3,enum=zapfetch.v1.ProxyMode" json:"proxy,omitempty"`
+	// Emulate a mobile device
 	Mobile bool `protobuf:"varint,15,opt,name=mobile,proto3" json:"mobile,omitempty"`
-	// Skip SSL verification (use with caution)
-	SkipSslVerify bool `protobuf:"varint,16,opt,name=skip_ssl_verify,json=skipSslVerify,proto3" json:"skip_ssl_verify,omitempty"`
+	// Skip TLS certificate verification
+	SkipTlsVerification bool `protobuf:"varint,16,opt,name=skip_tls_verification,json=skipTlsVerification,proto3" json:"skip_tls_verification,omitempty"`
+	// Geo-targeting location settings
+	Location *Location `protobuf:"bytes,17,opt,name=location,proto3" json:"location,omitempty"`
+	// Remove base64 images from markdown output. Default true.
+	RemoveBase64Images bool `protobuf:"varint,18,opt,name=remove_base64_images,json=removeBase64Images,proto3" json:"remove_base64_images,omitempty"`
+	// Enable ad-blocking and cookie popup blocking. Default true.
+	BlockAds bool `protobuf:"varint,19,opt,name=block_ads,json=blockAds,proto3" json:"block_ads,omitempty"`
+	// Actions to perform on the page before grabbing content.
+	Actions []*Action `protobuf:"bytes,20,rep,name=actions,proto3" json:"actions,omitempty"`
+	// File parsers (PDF extraction, etc.)
+	Parsers []*Parser `protobuf:"bytes,21,rep,name=parsers,proto3" json:"parsers,omitempty"`
 	// Idempotency key for deduplication
-	IdempotencyKey string `protobuf:"bytes,20,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	IdempotencyKey string `protobuf:"bytes,30,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	// DEPRECATED (kept for backward compatibility)
+	//
+	// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+	Format OutputFormat `protobuf:"varint,100,opt,name=format,proto3,enum=zapfetch.v1.OutputFormat" json:"format,omitempty"`
+	// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+	IncludeHtml bool `protobuf:"varint,101,opt,name=include_html,json=includeHtml,proto3" json:"include_html,omitempty"`
+	// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+	IncludeMarkdown bool `protobuf:"varint,102,opt,name=include_markdown,json=includeMarkdown,proto3" json:"include_markdown,omitempty"`
+	// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+	IncludeLinks bool `protobuf:"varint,103,opt,name=include_links,json=includeLinks,proto3" json:"include_links,omitempty"`
+	// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+	IncludeImages bool `protobuf:"varint,104,opt,name=include_images,json=includeImages,proto3" json:"include_images,omitempty"`
+	// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+	WaitForSelector string `protobuf:"bytes,105,opt,name=wait_for_selector,json=waitForSelector,proto3" json:"wait_for_selector,omitempty"`
+	// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+	TimeoutMs int32 `protobuf:"varint,106,opt,name=timeout_ms,json=timeoutMs,proto3" json:"timeout_ms,omitempty"`
+	// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+	ProxyConfig *ProxyConfig `protobuf:"bytes,107,opt,name=proxy_config,json=proxyConfig,proto3" json:"proxy_config,omitempty"`
+	// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+	SkipSslVerify bool `protobuf:"varint,108,opt,name=skip_ssl_verify,json=skipSslVerify,proto3" json:"skip_ssl_verify,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ScrapeRequest) Reset() {
@@ -92,51 +127,65 @@ func (x *ScrapeRequest) GetUrl() string {
 	return ""
 }
 
-func (x *ScrapeRequest) GetFormat() OutputFormat {
+func (x *ScrapeRequest) GetFormats() []*Format {
 	if x != nil {
-		return x.Format
+		return x.Formats
 	}
-	return OutputFormat_OUTPUT_FORMAT_UNSPECIFIED
+	return nil
 }
 
-func (x *ScrapeRequest) GetIncludeHtml() bool {
+func (x *ScrapeRequest) GetOnlyMainContent() bool {
 	if x != nil {
-		return x.IncludeHtml
-	}
-	return false
-}
-
-func (x *ScrapeRequest) GetIncludeMarkdown() bool {
-	if x != nil {
-		return x.IncludeMarkdown
+		return x.OnlyMainContent
 	}
 	return false
 }
 
-func (x *ScrapeRequest) GetIncludeLinks() bool {
+func (x *ScrapeRequest) GetOnlyCleanContent() bool {
 	if x != nil {
-		return x.IncludeLinks
+		return x.OnlyCleanContent
 	}
 	return false
 }
 
-func (x *ScrapeRequest) GetIncludeImages() bool {
+func (x *ScrapeRequest) GetIncludeTags() []string {
 	if x != nil {
-		return x.IncludeImages
+		return x.IncludeTags
 	}
-	return false
+	return nil
 }
 
-func (x *ScrapeRequest) GetWaitForSelector() string {
+func (x *ScrapeRequest) GetExcludeTags() []string {
 	if x != nil {
-		return x.WaitForSelector
+		return x.ExcludeTags
 	}
-	return ""
+	return nil
 }
 
-func (x *ScrapeRequest) GetTimeoutMs() int32 {
+func (x *ScrapeRequest) GetMaxAge() int64 {
 	if x != nil {
-		return x.TimeoutMs
+		return x.MaxAge
+	}
+	return 0
+}
+
+func (x *ScrapeRequest) GetMinAge() int64 {
+	if x != nil {
+		return x.MinAge
+	}
+	return 0
+}
+
+func (x *ScrapeRequest) GetWaitFor() int32 {
+	if x != nil {
+		return x.WaitFor
+	}
+	return 0
+}
+
+func (x *ScrapeRequest) GetTimeout() int32 {
+	if x != nil {
+		return x.Timeout
 	}
 	return 0
 }
@@ -155,11 +204,11 @@ func (x *ScrapeRequest) GetHeaders() map[string]string {
 	return nil
 }
 
-func (x *ScrapeRequest) GetProxy() *ProxyConfig {
+func (x *ScrapeRequest) GetProxy() ProxyMode {
 	if x != nil {
 		return x.Proxy
 	}
-	return nil
+	return ProxyMode_PROXY_MODE_UNSPECIFIED
 }
 
 func (x *ScrapeRequest) GetMobile() bool {
@@ -169,11 +218,46 @@ func (x *ScrapeRequest) GetMobile() bool {
 	return false
 }
 
-func (x *ScrapeRequest) GetSkipSslVerify() bool {
+func (x *ScrapeRequest) GetSkipTlsVerification() bool {
 	if x != nil {
-		return x.SkipSslVerify
+		return x.SkipTlsVerification
 	}
 	return false
+}
+
+func (x *ScrapeRequest) GetLocation() *Location {
+	if x != nil {
+		return x.Location
+	}
+	return nil
+}
+
+func (x *ScrapeRequest) GetRemoveBase64Images() bool {
+	if x != nil {
+		return x.RemoveBase64Images
+	}
+	return false
+}
+
+func (x *ScrapeRequest) GetBlockAds() bool {
+	if x != nil {
+		return x.BlockAds
+	}
+	return false
+}
+
+func (x *ScrapeRequest) GetActions() []*Action {
+	if x != nil {
+		return x.Actions
+	}
+	return nil
+}
+
+func (x *ScrapeRequest) GetParsers() []*Parser {
+	if x != nil {
+		return x.Parsers
+	}
+	return nil
 }
 
 func (x *ScrapeRequest) GetIdempotencyKey() string {
@@ -183,17 +267,91 @@ func (x *ScrapeRequest) GetIdempotencyKey() string {
 	return ""
 }
 
-// ScrapeResponse contains the result of a scrape operation
+// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+func (x *ScrapeRequest) GetFormat() OutputFormat {
+	if x != nil {
+		return x.Format
+	}
+	return OutputFormat_OUTPUT_FORMAT_UNSPECIFIED
+}
+
+// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+func (x *ScrapeRequest) GetIncludeHtml() bool {
+	if x != nil {
+		return x.IncludeHtml
+	}
+	return false
+}
+
+// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+func (x *ScrapeRequest) GetIncludeMarkdown() bool {
+	if x != nil {
+		return x.IncludeMarkdown
+	}
+	return false
+}
+
+// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+func (x *ScrapeRequest) GetIncludeLinks() bool {
+	if x != nil {
+		return x.IncludeLinks
+	}
+	return false
+}
+
+// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+func (x *ScrapeRequest) GetIncludeImages() bool {
+	if x != nil {
+		return x.IncludeImages
+	}
+	return false
+}
+
+// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+func (x *ScrapeRequest) GetWaitForSelector() string {
+	if x != nil {
+		return x.WaitForSelector
+	}
+	return ""
+}
+
+// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+func (x *ScrapeRequest) GetTimeoutMs() int32 {
+	if x != nil {
+		return x.TimeoutMs
+	}
+	return 0
+}
+
+// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+func (x *ScrapeRequest) GetProxyConfig() *ProxyConfig {
+	if x != nil {
+		return x.ProxyConfig
+	}
+	return nil
+}
+
+// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+func (x *ScrapeRequest) GetSkipSslVerify() bool {
+	if x != nil {
+		return x.SkipSslVerify
+	}
+	return false
+}
+
 type ScrapeResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Url   string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
 	// Output content
-	Markdown string `protobuf:"bytes,2,opt,name=markdown,proto3" json:"markdown,omitempty"`
-	Html     string `protobuf:"bytes,3,opt,name=html,proto3" json:"html,omitempty"`
-	RawHtml  string `protobuf:"bytes,4,opt,name=raw_html,json=rawHtml,proto3" json:"raw_html,omitempty"`
+	Markdown   string `protobuf:"bytes,2,opt,name=markdown,proto3" json:"markdown,omitempty"`
+	Html       string `protobuf:"bytes,3,opt,name=html,proto3" json:"html,omitempty"`
+	RawHtml    string `protobuf:"bytes,4,opt,name=raw_html,json=rawHtml,proto3" json:"raw_html,omitempty"`
+	Text       string `protobuf:"bytes,5,opt,name=text,proto3" json:"text,omitempty"`
+	Screenshot string `protobuf:"bytes,6,opt,name=screenshot,proto3" json:"screenshot,omitempty"` // base64-encoded screenshot if requested
+	Summary    string `protobuf:"bytes,7,opt,name=summary,proto3" json:"summary,omitempty"`       // AI summary if requested
 	// Extracted data
-	Links  []*Link  `protobuf:"bytes,5,rep,name=links,proto3" json:"links,omitempty"`
-	Images []*Image `protobuf:"bytes,6,rep,name=images,proto3" json:"images,omitempty"`
+	Links  []*Link  `protobuf:"bytes,8,rep,name=links,proto3" json:"links,omitempty"`
+	Images []*Image `protobuf:"bytes,9,rep,name=images,proto3" json:"images,omitempty"`
 	// Metadata
 	Metadata *Metadata `protobuf:"bytes,10,opt,name=metadata,proto3" json:"metadata,omitempty"`
 	// Cost information
@@ -201,7 +359,9 @@ type ScrapeResponse struct {
 	// Error (if any)
 	Error *Error `protobuf:"bytes,12,opt,name=error,proto3" json:"error,omitempty"`
 	// Success flag
-	Success       bool `protobuf:"varint,13,opt,name=success,proto3" json:"success,omitempty"`
+	Success bool `protobuf:"varint,13,opt,name=success,proto3" json:"success,omitempty"`
+	// Results from browser actions (screenshots, pdfs)
+	ActionsResult *ActionsResult `protobuf:"bytes,14,opt,name=actions_result,json=actionsResult,proto3" json:"actions_result,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -264,6 +424,27 @@ func (x *ScrapeResponse) GetRawHtml() string {
 	return ""
 }
 
+func (x *ScrapeResponse) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *ScrapeResponse) GetScreenshot() string {
+	if x != nil {
+		return x.Screenshot
+	}
+	return ""
+}
+
+func (x *ScrapeResponse) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
 func (x *ScrapeResponse) GetLinks() []*Link {
 	if x != nil {
 		return x.Links
@@ -304,6 +485,13 @@ func (x *ScrapeResponse) GetSuccess() bool {
 		return x.Success
 	}
 	return false
+}
+
+func (x *ScrapeResponse) GetActionsResult() *ActionsResult {
+	if x != nil {
+		return x.ActionsResult
+	}
+	return nil
 }
 
 // ScrapeAsyncResponse for async scrape operations
@@ -489,14 +677,26 @@ func (x *ScrapeJobResponse) GetCompletedAtMs() int64 {
 	return 0
 }
 
-// BatchScrapeRequest for scraping multiple URLs
+// BatchScrapeRequest for scraping multiple URLs (aligned with Firecrawl)
 type BatchScrapeRequest struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	Urls           []string               `protobuf:"bytes,1,rep,name=urls,proto3" json:"urls,omitempty"`
-	Options        *ScrapeRequest         `protobuf:"bytes,2,opt,name=options,proto3" json:"options,omitempty"` // Shared options for all URLs
-	IdempotencyKey string                 `protobuf:"bytes,3,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Urls  []string               `protobuf:"bytes,1,rep,name=urls,proto3" json:"urls,omitempty"`
+	// Shared scrape options for all URLs (uses full ScrapeRequest fields)
+	// Only formats, only_main_content, actions, etc. are relevant here.
+	ScrapeOptions *ScrapeRequest `protobuf:"bytes,2,opt,name=scrape_options,json=scrapeOptions,proto3" json:"scrape_options,omitempty"`
+	// Webhook specification
+	Webhook *Webhook `protobuf:"bytes,3,opt,name=webhook,proto3" json:"webhook,omitempty"`
+	// Maximum concurrent scrapes
+	MaxConcurrency int32 `protobuf:"varint,4,opt,name=max_concurrency,json=maxConcurrency,proto3" json:"max_concurrency,omitempty"`
+	// Ignore invalid URLs instead of failing entire batch. Default true.
+	IgnoreInvalidUrls bool   `protobuf:"varint,5,opt,name=ignore_invalid_urls,json=ignoreInvalidUrls,proto3" json:"ignore_invalid_urls,omitempty"`
+	IdempotencyKey    string `protobuf:"bytes,10,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	// DEPRECATED
+	//
+	// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+	Options       *ScrapeRequest `protobuf:"bytes,100,opt,name=options,proto3" json:"options,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *BatchScrapeRequest) Reset() {
@@ -536,11 +736,32 @@ func (x *BatchScrapeRequest) GetUrls() []string {
 	return nil
 }
 
-func (x *BatchScrapeRequest) GetOptions() *ScrapeRequest {
+func (x *BatchScrapeRequest) GetScrapeOptions() *ScrapeRequest {
 	if x != nil {
-		return x.Options
+		return x.ScrapeOptions
 	}
 	return nil
+}
+
+func (x *BatchScrapeRequest) GetWebhook() *Webhook {
+	if x != nil {
+		return x.Webhook
+	}
+	return nil
+}
+
+func (x *BatchScrapeRequest) GetMaxConcurrency() int32 {
+	if x != nil {
+		return x.MaxConcurrency
+	}
+	return 0
+}
+
+func (x *BatchScrapeRequest) GetIgnoreInvalidUrls() bool {
+	if x != nil {
+		return x.IgnoreInvalidUrls
+	}
+	return false
 }
 
 func (x *BatchScrapeRequest) GetIdempotencyKey() string {
@@ -548,6 +769,14 @@ func (x *BatchScrapeRequest) GetIdempotencyKey() string {
 		return x.IdempotencyKey
 	}
 	return ""
+}
+
+// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+func (x *BatchScrapeRequest) GetOptions() *ScrapeRequest {
+	if x != nil {
+		return x.Options
+	}
+	return nil
 }
 
 // BatchScrapeResponse for batch operations
@@ -665,7 +894,6 @@ type BatchScrapeJobResponse struct {
 	Completed     int32                  `protobuf:"varint,4,opt,name=completed,proto3" json:"completed,omitempty"`
 	Failed        int32                  `protobuf:"varint,5,opt,name=failed,proto3" json:"failed,omitempty"`
 	Results       []*ScrapeResponse      `protobuf:"bytes,10,rep,name=results,proto3" json:"results,omitempty"`
-	Errors        []*ScrapeResponse      `protobuf:"bytes,11,rep,name=errors,proto3" json:"errors,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -742,45 +970,197 @@ func (x *BatchScrapeJobResponse) GetResults() []*ScrapeResponse {
 	return nil
 }
 
-func (x *BatchScrapeJobResponse) GetErrors() []*ScrapeResponse {
+// BatchScrapeErrorsResponse for batch error details
+type BatchScrapeErrorsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	JobId         string                 `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	Errors        []*ScrapeError         `protobuf:"bytes,2,rep,name=errors,proto3" json:"errors,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchScrapeErrorsResponse) Reset() {
+	*x = BatchScrapeErrorsResponse{}
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchScrapeErrorsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchScrapeErrorsResponse) ProtoMessage() {}
+
+func (x *BatchScrapeErrorsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchScrapeErrorsResponse.ProtoReflect.Descriptor instead.
+func (*BatchScrapeErrorsResponse) Descriptor() ([]byte, []int) {
+	return file_zapfetch_v1_scrape_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *BatchScrapeErrorsResponse) GetJobId() string {
+	if x != nil {
+		return x.JobId
+	}
+	return ""
+}
+
+func (x *BatchScrapeErrorsResponse) GetErrors() []*ScrapeError {
 	if x != nil {
 		return x.Errors
 	}
 	return nil
 }
 
-// CrawlRequest for crawling a website
+// ScrapeError describes a failed scrape
+type ScrapeError struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	Error         string                 `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
+	StatusCode    int32                  `protobuf:"varint,3,opt,name=status_code,json=statusCode,proto3" json:"status_code,omitempty"`
+	TimestampMs   int64                  `protobuf:"varint,4,opt,name=timestamp_ms,json=timestampMs,proto3" json:"timestamp_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ScrapeError) Reset() {
+	*x = ScrapeError{}
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ScrapeError) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ScrapeError) ProtoMessage() {}
+
+func (x *ScrapeError) ProtoReflect() protoreflect.Message {
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ScrapeError.ProtoReflect.Descriptor instead.
+func (*ScrapeError) Descriptor() ([]byte, []int) {
+	return file_zapfetch_v1_scrape_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ScrapeError) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *ScrapeError) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+func (x *ScrapeError) GetStatusCode() int32 {
+	if x != nil {
+		return x.StatusCode
+	}
+	return 0
+}
+
+func (x *ScrapeError) GetTimestampMs() int64 {
+	if x != nil {
+		return x.TimestampMs
+	}
+	return 0
+}
+
 type CrawlRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Url   string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
-	// Maximum pages to crawl
-	MaxPages int32 `protobuf:"varint,2,opt,name=max_pages,json=maxPages,proto3" json:"max_pages,omitempty"`
-	// Maximum depth from start URL
-	MaxDepth int32 `protobuf:"varint,3,opt,name=max_depth,json=maxDepth,proto3" json:"max_depth,omitempty"`
-	// Include options (same as ScrapeRequest)
-	Format          OutputFormat `protobuf:"varint,4,opt,name=format,proto3,enum=zapfetch.v1.OutputFormat" json:"format,omitempty"`
-	IncludeHtml     bool         `protobuf:"varint,5,opt,name=include_html,json=includeHtml,proto3" json:"include_html,omitempty"`
-	IncludeMarkdown bool         `protobuf:"varint,6,opt,name=include_markdown,json=includeMarkdown,proto3" json:"include_markdown,omitempty"`
-	IncludeLinks    bool         `protobuf:"varint,7,opt,name=include_links,json=includeLinks,proto3" json:"include_links,omitempty"`
-	// URL patterns to include (regex)
-	IncludePatterns []string `protobuf:"bytes,10,rep,name=include_patterns,json=includePatterns,proto3" json:"include_patterns,omitempty"`
-	// URL patterns to exclude (regex)
-	ExcludePatterns []string `protobuf:"bytes,11,rep,name=exclude_patterns,json=excludePatterns,proto3" json:"exclude_patterns,omitempty"`
+	// Natural language prompt to generate crawl parameters
+	Prompt string `protobuf:"bytes,2,opt,name=prompt,proto3" json:"prompt,omitempty"`
+	// Pathname regex patterns to exclude
+	ExcludePaths []string `protobuf:"bytes,3,rep,name=exclude_paths,json=excludePaths,proto3" json:"exclude_paths,omitempty"`
+	// Pathname regex patterns to include
+	IncludePaths []string `protobuf:"bytes,4,rep,name=include_paths,json=includePaths,proto3" json:"include_paths,omitempty"`
+	// Maximum discovery depth (0 = root only)
+	MaxDiscoveryDepth int32 `protobuf:"varint,5,opt,name=max_discovery_depth,json=maxDiscoveryDepth,proto3" json:"max_discovery_depth,omitempty"`
+	// Sitemap mode: skip/include/only (default "include")
+	Sitemap string `protobuf:"bytes,6,opt,name=sitemap,proto3" json:"sitemap,omitempty"`
+	// Do not re-scrape same path with different query params
+	IgnoreQueryParameters bool `protobuf:"varint,7,opt,name=ignore_query_parameters,json=ignoreQueryParameters,proto3" json:"ignore_query_parameters,omitempty"`
+	// Match include/exclude patterns against full URL
+	RegexOnFullUrl bool `protobuf:"varint,8,opt,name=regex_on_full_url,json=regexOnFullUrl,proto3" json:"regex_on_full_url,omitempty"`
+	// Maximum number of pages to crawl (default 10000)
+	Limit int32 `protobuf:"varint,9,opt,name=limit,proto3" json:"limit,omitempty"`
+	// Allow crawling sibling/parent URLs
+	CrawlEntireDomain bool `protobuf:"varint,10,opt,name=crawl_entire_domain,json=crawlEntireDomain,proto3" json:"crawl_entire_domain,omitempty"`
+	// Allow following external links
+	AllowExternalLinks bool `protobuf:"varint,11,opt,name=allow_external_links,json=allowExternalLinks,proto3" json:"allow_external_links,omitempty"`
 	// Allow subdomains
 	AllowSubdomains bool `protobuf:"varint,12,opt,name=allow_subdomains,json=allowSubdomains,proto3" json:"allow_subdomains,omitempty"`
-	// Same options as scrape
-	WaitForSelector string            `protobuf:"bytes,13,opt,name=wait_for_selector,json=waitForSelector,proto3" json:"wait_for_selector,omitempty"`
-	TimeoutMs       int32             `protobuf:"varint,14,opt,name=timeout_ms,json=timeoutMs,proto3" json:"timeout_ms,omitempty"`
-	Headers         map[string]string `protobuf:"bytes,15,rep,name=headers,proto3" json:"headers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	Proxy           *ProxyConfig      `protobuf:"bytes,16,opt,name=proxy,proto3" json:"proxy,omitempty"`
-	IdempotencyKey  string            `protobuf:"bytes,20,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Ignore robots.txt (Enterprise only)
+	IgnoreRobotsTxt bool `protobuf:"varint,13,opt,name=ignore_robots_txt,json=ignoreRobotsTxt,proto3" json:"ignore_robots_txt,omitempty"`
+	// Custom User-Agent for robots.txt (Enterprise only)
+	RobotsUserAgent string `protobuf:"bytes,14,opt,name=robots_user_agent,json=robotsUserAgent,proto3" json:"robots_user_agent,omitempty"`
+	// Delay in seconds between scrapes
+	Delay float64 `protobuf:"fixed64,15,opt,name=delay,proto3" json:"delay,omitempty"`
+	// Maximum concurrent scrapes
+	MaxConcurrency int32 `protobuf:"varint,16,opt,name=max_concurrency,json=maxConcurrency,proto3" json:"max_concurrency,omitempty"`
+	// Webhook specification
+	Webhook *Webhook `protobuf:"bytes,17,opt,name=webhook,proto3" json:"webhook,omitempty"`
+	// Full scrape options applied to each page
+	ScrapeOptions  *ScrapeRequest `protobuf:"bytes,18,opt,name=scrape_options,json=scrapeOptions,proto3" json:"scrape_options,omitempty"`
+	IdempotencyKey string         `protobuf:"bytes,20,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	// DEPRECATED
+	//
+	// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+	MaxPages int32 `protobuf:"varint,100,opt,name=max_pages,json=maxPages,proto3" json:"max_pages,omitempty"`
+	// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+	MaxDepth int32 `protobuf:"varint,101,opt,name=max_depth,json=maxDepth,proto3" json:"max_depth,omitempty"`
+	// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+	Format OutputFormat `protobuf:"varint,102,opt,name=format,proto3,enum=zapfetch.v1.OutputFormat" json:"format,omitempty"`
+	// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+	IncludeHtml bool `protobuf:"varint,103,opt,name=include_html,json=includeHtml,proto3" json:"include_html,omitempty"`
+	// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+	IncludeMarkdown bool `protobuf:"varint,104,opt,name=include_markdown,json=includeMarkdown,proto3" json:"include_markdown,omitempty"`
+	// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+	IncludeLinks bool `protobuf:"varint,105,opt,name=include_links,json=includeLinks,proto3" json:"include_links,omitempty"`
+	// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+	IncludePatterns []string `protobuf:"bytes,106,rep,name=include_patterns,json=includePatterns,proto3" json:"include_patterns,omitempty"`
+	// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+	ExcludePatterns []string `protobuf:"bytes,107,rep,name=exclude_patterns,json=excludePatterns,proto3" json:"exclude_patterns,omitempty"`
+	// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+	WaitForSelector string `protobuf:"bytes,108,opt,name=wait_for_selector,json=waitForSelector,proto3" json:"wait_for_selector,omitempty"`
+	// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+	TimeoutMs int32 `protobuf:"varint,109,opt,name=timeout_ms,json=timeoutMs,proto3" json:"timeout_ms,omitempty"`
+	// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+	ProxyConfig   *ProxyConfig `protobuf:"bytes,110,opt,name=proxy_config,json=proxyConfig,proto3" json:"proxy_config,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CrawlRequest) Reset() {
 	*x = CrawlRequest{}
-	mi := &file_zapfetch_v1_scrape_proto_msgTypes[9]
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -792,7 +1172,7 @@ func (x *CrawlRequest) String() string {
 func (*CrawlRequest) ProtoMessage() {}
 
 func (x *CrawlRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_zapfetch_v1_scrape_proto_msgTypes[9]
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -805,7 +1185,7 @@ func (x *CrawlRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CrawlRequest.ProtoReflect.Descriptor instead.
 func (*CrawlRequest) Descriptor() ([]byte, []int) {
-	return file_zapfetch_v1_scrape_proto_rawDescGZIP(), []int{9}
+	return file_zapfetch_v1_scrape_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *CrawlRequest) GetUrl() string {
@@ -815,60 +1195,74 @@ func (x *CrawlRequest) GetUrl() string {
 	return ""
 }
 
-func (x *CrawlRequest) GetMaxPages() int32 {
+func (x *CrawlRequest) GetPrompt() string {
 	if x != nil {
-		return x.MaxPages
+		return x.Prompt
 	}
-	return 0
+	return ""
 }
 
-func (x *CrawlRequest) GetMaxDepth() int32 {
+func (x *CrawlRequest) GetExcludePaths() []string {
 	if x != nil {
-		return x.MaxDepth
-	}
-	return 0
-}
-
-func (x *CrawlRequest) GetFormat() OutputFormat {
-	if x != nil {
-		return x.Format
-	}
-	return OutputFormat_OUTPUT_FORMAT_UNSPECIFIED
-}
-
-func (x *CrawlRequest) GetIncludeHtml() bool {
-	if x != nil {
-		return x.IncludeHtml
-	}
-	return false
-}
-
-func (x *CrawlRequest) GetIncludeMarkdown() bool {
-	if x != nil {
-		return x.IncludeMarkdown
-	}
-	return false
-}
-
-func (x *CrawlRequest) GetIncludeLinks() bool {
-	if x != nil {
-		return x.IncludeLinks
-	}
-	return false
-}
-
-func (x *CrawlRequest) GetIncludePatterns() []string {
-	if x != nil {
-		return x.IncludePatterns
+		return x.ExcludePaths
 	}
 	return nil
 }
 
-func (x *CrawlRequest) GetExcludePatterns() []string {
+func (x *CrawlRequest) GetIncludePaths() []string {
 	if x != nil {
-		return x.ExcludePatterns
+		return x.IncludePaths
 	}
 	return nil
+}
+
+func (x *CrawlRequest) GetMaxDiscoveryDepth() int32 {
+	if x != nil {
+		return x.MaxDiscoveryDepth
+	}
+	return 0
+}
+
+func (x *CrawlRequest) GetSitemap() string {
+	if x != nil {
+		return x.Sitemap
+	}
+	return ""
+}
+
+func (x *CrawlRequest) GetIgnoreQueryParameters() bool {
+	if x != nil {
+		return x.IgnoreQueryParameters
+	}
+	return false
+}
+
+func (x *CrawlRequest) GetRegexOnFullUrl() bool {
+	if x != nil {
+		return x.RegexOnFullUrl
+	}
+	return false
+}
+
+func (x *CrawlRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *CrawlRequest) GetCrawlEntireDomain() bool {
+	if x != nil {
+		return x.CrawlEntireDomain
+	}
+	return false
+}
+
+func (x *CrawlRequest) GetAllowExternalLinks() bool {
+	if x != nil {
+		return x.AllowExternalLinks
+	}
+	return false
 }
 
 func (x *CrawlRequest) GetAllowSubdomains() bool {
@@ -878,30 +1272,44 @@ func (x *CrawlRequest) GetAllowSubdomains() bool {
 	return false
 }
 
-func (x *CrawlRequest) GetWaitForSelector() string {
+func (x *CrawlRequest) GetIgnoreRobotsTxt() bool {
 	if x != nil {
-		return x.WaitForSelector
+		return x.IgnoreRobotsTxt
+	}
+	return false
+}
+
+func (x *CrawlRequest) GetRobotsUserAgent() string {
+	if x != nil {
+		return x.RobotsUserAgent
 	}
 	return ""
 }
 
-func (x *CrawlRequest) GetTimeoutMs() int32 {
+func (x *CrawlRequest) GetDelay() float64 {
 	if x != nil {
-		return x.TimeoutMs
+		return x.Delay
 	}
 	return 0
 }
 
-func (x *CrawlRequest) GetHeaders() map[string]string {
+func (x *CrawlRequest) GetMaxConcurrency() int32 {
 	if x != nil {
-		return x.Headers
+		return x.MaxConcurrency
+	}
+	return 0
+}
+
+func (x *CrawlRequest) GetWebhook() *Webhook {
+	if x != nil {
+		return x.Webhook
 	}
 	return nil
 }
 
-func (x *CrawlRequest) GetProxy() *ProxyConfig {
+func (x *CrawlRequest) GetScrapeOptions() *ScrapeRequest {
 	if x != nil {
-		return x.Proxy
+		return x.ScrapeOptions
 	}
 	return nil
 }
@@ -913,7 +1321,94 @@ func (x *CrawlRequest) GetIdempotencyKey() string {
 	return ""
 }
 
-// CrawlResponse for crawl operations
+// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+func (x *CrawlRequest) GetMaxPages() int32 {
+	if x != nil {
+		return x.MaxPages
+	}
+	return 0
+}
+
+// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+func (x *CrawlRequest) GetMaxDepth() int32 {
+	if x != nil {
+		return x.MaxDepth
+	}
+	return 0
+}
+
+// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+func (x *CrawlRequest) GetFormat() OutputFormat {
+	if x != nil {
+		return x.Format
+	}
+	return OutputFormat_OUTPUT_FORMAT_UNSPECIFIED
+}
+
+// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+func (x *CrawlRequest) GetIncludeHtml() bool {
+	if x != nil {
+		return x.IncludeHtml
+	}
+	return false
+}
+
+// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+func (x *CrawlRequest) GetIncludeMarkdown() bool {
+	if x != nil {
+		return x.IncludeMarkdown
+	}
+	return false
+}
+
+// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+func (x *CrawlRequest) GetIncludeLinks() bool {
+	if x != nil {
+		return x.IncludeLinks
+	}
+	return false
+}
+
+// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+func (x *CrawlRequest) GetIncludePatterns() []string {
+	if x != nil {
+		return x.IncludePatterns
+	}
+	return nil
+}
+
+// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+func (x *CrawlRequest) GetExcludePatterns() []string {
+	if x != nil {
+		return x.ExcludePatterns
+	}
+	return nil
+}
+
+// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+func (x *CrawlRequest) GetWaitForSelector() string {
+	if x != nil {
+		return x.WaitForSelector
+	}
+	return ""
+}
+
+// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+func (x *CrawlRequest) GetTimeoutMs() int32 {
+	if x != nil {
+		return x.TimeoutMs
+	}
+	return 0
+}
+
+// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+func (x *CrawlRequest) GetProxyConfig() *ProxyConfig {
+	if x != nil {
+		return x.ProxyConfig
+	}
+	return nil
+}
+
 type CrawlResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	JobId         string                 `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
@@ -925,7 +1420,7 @@ type CrawlResponse struct {
 
 func (x *CrawlResponse) Reset() {
 	*x = CrawlResponse{}
-	mi := &file_zapfetch_v1_scrape_proto_msgTypes[10]
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -937,7 +1432,7 @@ func (x *CrawlResponse) String() string {
 func (*CrawlResponse) ProtoMessage() {}
 
 func (x *CrawlResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_zapfetch_v1_scrape_proto_msgTypes[10]
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -950,7 +1445,7 @@ func (x *CrawlResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CrawlResponse.ProtoReflect.Descriptor instead.
 func (*CrawlResponse) Descriptor() ([]byte, []int) {
-	return file_zapfetch_v1_scrape_proto_rawDescGZIP(), []int{10}
+	return file_zapfetch_v1_scrape_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *CrawlResponse) GetJobId() string {
@@ -974,7 +1469,6 @@ func (x *CrawlResponse) GetTotalPages() int32 {
 	return 0
 }
 
-// GetCrawlJobRequest to query crawl job status
 type GetCrawlJobRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	JobId         string                 `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
@@ -984,7 +1478,7 @@ type GetCrawlJobRequest struct {
 
 func (x *GetCrawlJobRequest) Reset() {
 	*x = GetCrawlJobRequest{}
-	mi := &file_zapfetch_v1_scrape_proto_msgTypes[11]
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -996,7 +1490,7 @@ func (x *GetCrawlJobRequest) String() string {
 func (*GetCrawlJobRequest) ProtoMessage() {}
 
 func (x *GetCrawlJobRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_zapfetch_v1_scrape_proto_msgTypes[11]
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1009,7 +1503,7 @@ func (x *GetCrawlJobRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCrawlJobRequest.ProtoReflect.Descriptor instead.
 func (*GetCrawlJobRequest) Descriptor() ([]byte, []int) {
-	return file_zapfetch_v1_scrape_proto_rawDescGZIP(), []int{11}
+	return file_zapfetch_v1_scrape_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetCrawlJobRequest) GetJobId() string {
@@ -1019,7 +1513,6 @@ func (x *GetCrawlJobRequest) GetJobId() string {
 	return ""
 }
 
-// CrawlJobResponse with crawl job status
 type CrawlJobResponse struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	JobId          string                 `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
@@ -1034,7 +1527,7 @@ type CrawlJobResponse struct {
 
 func (x *CrawlJobResponse) Reset() {
 	*x = CrawlJobResponse{}
-	mi := &file_zapfetch_v1_scrape_proto_msgTypes[12]
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1046,7 +1539,7 @@ func (x *CrawlJobResponse) String() string {
 func (*CrawlJobResponse) ProtoMessage() {}
 
 func (x *CrawlJobResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_zapfetch_v1_scrape_proto_msgTypes[12]
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1059,7 +1552,7 @@ func (x *CrawlJobResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CrawlJobResponse.ProtoReflect.Descriptor instead.
 func (*CrawlJobResponse) Descriptor() ([]byte, []int) {
-	return file_zapfetch_v1_scrape_proto_rawDescGZIP(), []int{12}
+	return file_zapfetch_v1_scrape_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *CrawlJobResponse) GetJobId() string {
@@ -1104,27 +1597,98 @@ func (x *CrawlJobResponse) GetProgress() float64 {
 	return 0
 }
 
-// MapRequest for discovering URLs without scraping
+// CrawlErrorsResponse for crawl error details
+type CrawlErrorsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	JobId         string                 `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	Errors        []*ScrapeError         `protobuf:"bytes,2,rep,name=errors,proto3" json:"errors,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CrawlErrorsResponse) Reset() {
+	*x = CrawlErrorsResponse{}
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CrawlErrorsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CrawlErrorsResponse) ProtoMessage() {}
+
+func (x *CrawlErrorsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CrawlErrorsResponse.ProtoReflect.Descriptor instead.
+func (*CrawlErrorsResponse) Descriptor() ([]byte, []int) {
+	return file_zapfetch_v1_scrape_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *CrawlErrorsResponse) GetJobId() string {
+	if x != nil {
+		return x.JobId
+	}
+	return ""
+}
+
+func (x *CrawlErrorsResponse) GetErrors() []*ScrapeError {
+	if x != nil {
+		return x.Errors
+	}
+	return nil
+}
+
 type MapRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Url   string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
-	// Maximum pages to discover
-	MaxPages int32 `protobuf:"varint,2,opt,name=max_pages,json=maxPages,proto3" json:"max_pages,omitempty"`
-	// Maximum depth
-	MaxDepth int32 `protobuf:"varint,3,opt,name=max_depth,json=maxDepth,proto3" json:"max_depth,omitempty"`
-	// Include/exclude patterns
-	IncludePatterns []string `protobuf:"bytes,4,rep,name=include_patterns,json=includePatterns,proto3" json:"include_patterns,omitempty"`
-	ExcludePatterns []string `protobuf:"bytes,5,rep,name=exclude_patterns,json=excludePatterns,proto3" json:"exclude_patterns,omitempty"`
-	// Allow subdomains
-	AllowSubdomains bool   `protobuf:"varint,6,opt,name=allow_subdomains,json=allowSubdomains,proto3" json:"allow_subdomains,omitempty"`
-	IdempotencyKey  string `protobuf:"bytes,10,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	// Keyword search to order results by relevance
+	Search string `protobuf:"bytes,2,opt,name=search,proto3" json:"search,omitempty"`
+	// Sitemap mode: skip/include/only (default "include")
+	Sitemap string `protobuf:"bytes,3,opt,name=sitemap,proto3" json:"sitemap,omitempty"`
+	// Include subdomains
+	IncludeSubdomains bool `protobuf:"varint,4,opt,name=include_subdomains,json=includeSubdomains,proto3" json:"include_subdomains,omitempty"`
+	// Ignore query parameters in URLs
+	IgnoreQueryParameters bool `protobuf:"varint,5,opt,name=ignore_query_parameters,json=ignoreQueryParameters,proto3" json:"ignore_query_parameters,omitempty"`
+	// Bypass sitemap cache
+	IgnoreCache bool `protobuf:"varint,6,opt,name=ignore_cache,json=ignoreCache,proto3" json:"ignore_cache,omitempty"`
+	// Maximum number of links (default 5000)
+	Limit int32 `protobuf:"varint,7,opt,name=limit,proto3" json:"limit,omitempty"`
+	// Timeout in milliseconds
+	Timeout int32 `protobuf:"varint,8,opt,name=timeout,proto3" json:"timeout,omitempty"`
+	// Geo-targeting
+	Location       *Location `protobuf:"bytes,9,opt,name=location,proto3" json:"location,omitempty"`
+	IdempotencyKey string    `protobuf:"bytes,10,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	// DEPRECATED
+	//
+	// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+	MaxPages int32 `protobuf:"varint,100,opt,name=max_pages,json=maxPages,proto3" json:"max_pages,omitempty"`
+	// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+	MaxDepth int32 `protobuf:"varint,101,opt,name=max_depth,json=maxDepth,proto3" json:"max_depth,omitempty"`
+	// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+	IncludePatterns []string `protobuf:"bytes,102,rep,name=include_patterns,json=includePatterns,proto3" json:"include_patterns,omitempty"`
+	// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+	ExcludePatterns []string `protobuf:"bytes,103,rep,name=exclude_patterns,json=excludePatterns,proto3" json:"exclude_patterns,omitempty"`
+	// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+	AllowSubdomains bool `protobuf:"varint,104,opt,name=allow_subdomains,json=allowSubdomains,proto3" json:"allow_subdomains,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
 
 func (x *MapRequest) Reset() {
 	*x = MapRequest{}
-	mi := &file_zapfetch_v1_scrape_proto_msgTypes[13]
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1136,7 +1700,7 @@ func (x *MapRequest) String() string {
 func (*MapRequest) ProtoMessage() {}
 
 func (x *MapRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_zapfetch_v1_scrape_proto_msgTypes[13]
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1149,7 +1713,7 @@ func (x *MapRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MapRequest.ProtoReflect.Descriptor instead.
 func (*MapRequest) Descriptor() ([]byte, []int) {
-	return file_zapfetch_v1_scrape_proto_rawDescGZIP(), []int{13}
+	return file_zapfetch_v1_scrape_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *MapRequest) GetUrl() string {
@@ -1159,39 +1723,60 @@ func (x *MapRequest) GetUrl() string {
 	return ""
 }
 
-func (x *MapRequest) GetMaxPages() int32 {
+func (x *MapRequest) GetSearch() string {
 	if x != nil {
-		return x.MaxPages
+		return x.Search
 	}
-	return 0
+	return ""
 }
 
-func (x *MapRequest) GetMaxDepth() int32 {
+func (x *MapRequest) GetSitemap() string {
 	if x != nil {
-		return x.MaxDepth
+		return x.Sitemap
 	}
-	return 0
+	return ""
 }
 
-func (x *MapRequest) GetIncludePatterns() []string {
+func (x *MapRequest) GetIncludeSubdomains() bool {
 	if x != nil {
-		return x.IncludePatterns
-	}
-	return nil
-}
-
-func (x *MapRequest) GetExcludePatterns() []string {
-	if x != nil {
-		return x.ExcludePatterns
-	}
-	return nil
-}
-
-func (x *MapRequest) GetAllowSubdomains() bool {
-	if x != nil {
-		return x.AllowSubdomains
+		return x.IncludeSubdomains
 	}
 	return false
+}
+
+func (x *MapRequest) GetIgnoreQueryParameters() bool {
+	if x != nil {
+		return x.IgnoreQueryParameters
+	}
+	return false
+}
+
+func (x *MapRequest) GetIgnoreCache() bool {
+	if x != nil {
+		return x.IgnoreCache
+	}
+	return false
+}
+
+func (x *MapRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *MapRequest) GetTimeout() int32 {
+	if x != nil {
+		return x.Timeout
+	}
+	return 0
+}
+
+func (x *MapRequest) GetLocation() *Location {
+	if x != nil {
+		return x.Location
+	}
+	return nil
 }
 
 func (x *MapRequest) GetIdempotencyKey() string {
@@ -1201,11 +1786,111 @@ func (x *MapRequest) GetIdempotencyKey() string {
 	return ""
 }
 
-// MapResponse with discovered URLs
+// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+func (x *MapRequest) GetMaxPages() int32 {
+	if x != nil {
+		return x.MaxPages
+	}
+	return 0
+}
+
+// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+func (x *MapRequest) GetMaxDepth() int32 {
+	if x != nil {
+		return x.MaxDepth
+	}
+	return 0
+}
+
+// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+func (x *MapRequest) GetIncludePatterns() []string {
+	if x != nil {
+		return x.IncludePatterns
+	}
+	return nil
+}
+
+// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+func (x *MapRequest) GetExcludePatterns() []string {
+	if x != nil {
+		return x.ExcludePatterns
+	}
+	return nil
+}
+
+// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+func (x *MapRequest) GetAllowSubdomains() bool {
+	if x != nil {
+		return x.AllowSubdomains
+	}
+	return false
+}
+
+// MapEntry for a single discovered URL
+type MapEntry struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Description   string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MapEntry) Reset() {
+	*x = MapEntry{}
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MapEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MapEntry) ProtoMessage() {}
+
+func (x *MapEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MapEntry.ProtoReflect.Descriptor instead.
+func (*MapEntry) Descriptor() ([]byte, []int) {
+	return file_zapfetch_v1_scrape_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *MapEntry) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *MapEntry) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *MapEntry) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
 type MapResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
-	Links         []string               `protobuf:"bytes,2,rep,name=links,proto3" json:"links,omitempty"`
+	Links         []*MapEntry            `protobuf:"bytes,2,rep,name=links,proto3" json:"links,omitempty"` // Changed from string to MapEntry for Firecrawl compat
 	Total         int32                  `protobuf:"varint,3,opt,name=total,proto3" json:"total,omitempty"`
 	Metadata      *Metadata              `protobuf:"bytes,4,opt,name=metadata,proto3" json:"metadata,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1214,7 +1899,7 @@ type MapResponse struct {
 
 func (x *MapResponse) Reset() {
 	*x = MapResponse{}
-	mi := &file_zapfetch_v1_scrape_proto_msgTypes[14]
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1226,7 +1911,7 @@ func (x *MapResponse) String() string {
 func (*MapResponse) ProtoMessage() {}
 
 func (x *MapResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_zapfetch_v1_scrape_proto_msgTypes[14]
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1239,7 +1924,7 @@ func (x *MapResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MapResponse.ProtoReflect.Descriptor instead.
 func (*MapResponse) Descriptor() ([]byte, []int) {
-	return file_zapfetch_v1_scrape_proto_rawDescGZIP(), []int{14}
+	return file_zapfetch_v1_scrape_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *MapResponse) GetUrl() string {
@@ -1249,7 +1934,7 @@ func (x *MapResponse) GetUrl() string {
 	return ""
 }
 
-func (x *MapResponse) GetLinks() []string {
+func (x *MapResponse) GetLinks() []*MapEntry {
 	if x != nil {
 		return x.Links
 	}
@@ -1270,24 +1955,41 @@ func (x *MapResponse) GetMetadata() *Metadata {
 	return nil
 }
 
-// SearchRequest for web search
 type SearchRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Query string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
-	// Number of results
+	// Maximum results (default 10, max 100)
 	Limit int32 `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
-	// Scrape search results
-	ScrapeResults bool `protobuf:"varint,3,opt,name=scrape_results,json=scrapeResults,proto3" json:"scrape_results,omitempty"`
-	// Output format for scraped results
-	Format         OutputFormat `protobuf:"varint,4,opt,name=format,proto3,enum=zapfetch.v1.OutputFormat" json:"format,omitempty"`
-	IdempotencyKey string       `protobuf:"bytes,10,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Sources to search: web, images, news (default ["web"])
+	Sources []string `protobuf:"bytes,3,rep,name=sources,proto3" json:"sources,omitempty"`
+	// Categories: github, research, pdf
+	Categories []string `protobuf:"bytes,4,rep,name=categories,proto3" json:"categories,omitempty"`
+	// Restrict to these domains
+	IncludeDomains []string `protobuf:"bytes,5,rep,name=include_domains,json=includeDomains,proto3" json:"include_domains,omitempty"`
+	// Exclude these domains
+	ExcludeDomains []string `protobuf:"bytes,6,rep,name=exclude_domains,json=excludeDomains,proto3" json:"exclude_domains,omitempty"`
+	// Time-based search (e.g. "qdr:d", "qdr:w", "qdr:m")
+	Tbs string `protobuf:"bytes,7,opt,name=tbs,proto3" json:"tbs,omitempty"`
+	// Geo-targeting location
+	Location string `protobuf:"bytes,8,opt,name=location,proto3" json:"location,omitempty"`
+	// ISO country code
+	Country string `protobuf:"bytes,9,opt,name=country,proto3" json:"country,omitempty"`
+	// Scrape full content for each result
+	ScrapeOptions  *ScrapeRequest `protobuf:"bytes,10,opt,name=scrape_options,json=scrapeOptions,proto3" json:"scrape_options,omitempty"`
+	IdempotencyKey string         `protobuf:"bytes,20,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	// DEPRECATED
+	//
+	// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+	ScrapeResults bool `protobuf:"varint,100,opt,name=scrape_results,json=scrapeResults,proto3" json:"scrape_results,omitempty"`
+	// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+	Format        OutputFormat `protobuf:"varint,101,opt,name=format,proto3,enum=zapfetch.v1.OutputFormat" json:"format,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SearchRequest) Reset() {
 	*x = SearchRequest{}
-	mi := &file_zapfetch_v1_scrape_proto_msgTypes[15]
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1299,7 +2001,7 @@ func (x *SearchRequest) String() string {
 func (*SearchRequest) ProtoMessage() {}
 
 func (x *SearchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_zapfetch_v1_scrape_proto_msgTypes[15]
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1312,7 +2014,7 @@ func (x *SearchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchRequest.ProtoReflect.Descriptor instead.
 func (*SearchRequest) Descriptor() ([]byte, []int) {
-	return file_zapfetch_v1_scrape_proto_rawDescGZIP(), []int{15}
+	return file_zapfetch_v1_scrape_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *SearchRequest) GetQuery() string {
@@ -1329,18 +2031,60 @@ func (x *SearchRequest) GetLimit() int32 {
 	return 0
 }
 
-func (x *SearchRequest) GetScrapeResults() bool {
+func (x *SearchRequest) GetSources() []string {
 	if x != nil {
-		return x.ScrapeResults
+		return x.Sources
 	}
-	return false
+	return nil
 }
 
-func (x *SearchRequest) GetFormat() OutputFormat {
+func (x *SearchRequest) GetCategories() []string {
 	if x != nil {
-		return x.Format
+		return x.Categories
 	}
-	return OutputFormat_OUTPUT_FORMAT_UNSPECIFIED
+	return nil
+}
+
+func (x *SearchRequest) GetIncludeDomains() []string {
+	if x != nil {
+		return x.IncludeDomains
+	}
+	return nil
+}
+
+func (x *SearchRequest) GetExcludeDomains() []string {
+	if x != nil {
+		return x.ExcludeDomains
+	}
+	return nil
+}
+
+func (x *SearchRequest) GetTbs() string {
+	if x != nil {
+		return x.Tbs
+	}
+	return ""
+}
+
+func (x *SearchRequest) GetLocation() string {
+	if x != nil {
+		return x.Location
+	}
+	return ""
+}
+
+func (x *SearchRequest) GetCountry() string {
+	if x != nil {
+		return x.Country
+	}
+	return ""
+}
+
+func (x *SearchRequest) GetScrapeOptions() *ScrapeRequest {
+	if x != nil {
+		return x.ScrapeOptions
+	}
+	return nil
 }
 
 func (x *SearchRequest) GetIdempotencyKey() string {
@@ -1350,7 +2094,22 @@ func (x *SearchRequest) GetIdempotencyKey() string {
 	return ""
 }
 
-// SearchResponse with search results
+// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+func (x *SearchRequest) GetScrapeResults() bool {
+	if x != nil {
+		return x.ScrapeResults
+	}
+	return false
+}
+
+// Deprecated: Marked as deprecated in zapfetch/v1/scrape.proto.
+func (x *SearchRequest) GetFormat() OutputFormat {
+	if x != nil {
+		return x.Format
+	}
+	return OutputFormat_OUTPUT_FORMAT_UNSPECIFIED
+}
+
 type SearchResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Query         string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
@@ -1362,7 +2121,7 @@ type SearchResponse struct {
 
 func (x *SearchResponse) Reset() {
 	*x = SearchResponse{}
-	mi := &file_zapfetch_v1_scrape_proto_msgTypes[16]
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1374,7 +2133,7 @@ func (x *SearchResponse) String() string {
 func (*SearchResponse) ProtoMessage() {}
 
 func (x *SearchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_zapfetch_v1_scrape_proto_msgTypes[16]
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1387,7 +2146,7 @@ func (x *SearchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchResponse.ProtoReflect.Descriptor instead.
 func (*SearchResponse) Descriptor() ([]byte, []int) {
-	return file_zapfetch_v1_scrape_proto_rawDescGZIP(), []int{16}
+	return file_zapfetch_v1_scrape_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *SearchResponse) GetQuery() string {
@@ -1411,20 +2170,20 @@ func (x *SearchResponse) GetTotal() int32 {
 	return 0
 }
 
-// SearchResult from web search
 type SearchResult struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Url            string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
 	Title          string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
 	Description    string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
-	ScrapedContent *ScrapeResponse        `protobuf:"bytes,4,opt,name=scraped_content,json=scrapedContent,proto3" json:"scraped_content,omitempty"` // If scrape_results = true
+	Category       string                 `protobuf:"bytes,4,opt,name=category,proto3" json:"category,omitempty"` // github, research, pdf, web
+	ScrapedContent *ScrapeResponse        `protobuf:"bytes,5,opt,name=scraped_content,json=scrapedContent,proto3" json:"scraped_content,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
 
 func (x *SearchResult) Reset() {
 	*x = SearchResult{}
-	mi := &file_zapfetch_v1_scrape_proto_msgTypes[17]
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1436,7 +2195,7 @@ func (x *SearchResult) String() string {
 func (*SearchResult) ProtoMessage() {}
 
 func (x *SearchResult) ProtoReflect() protoreflect.Message {
-	mi := &file_zapfetch_v1_scrape_proto_msgTypes[17]
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1449,7 +2208,7 @@ func (x *SearchResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchResult.ProtoReflect.Descriptor instead.
 func (*SearchResult) Descriptor() ([]byte, []int) {
-	return file_zapfetch_v1_scrape_proto_rawDescGZIP(), []int{17}
+	return file_zapfetch_v1_scrape_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *SearchResult) GetUrl() string {
@@ -1473,6 +2232,13 @@ func (x *SearchResult) GetDescription() string {
 	return ""
 }
 
+func (x *SearchResult) GetCategory() string {
+	if x != nil {
+		return x.Category
+	}
+	return ""
+}
+
 func (x *SearchResult) GetScrapedContent() *ScrapeResponse {
 	if x != nil {
 		return x.ScrapedContent
@@ -1480,22 +2246,19 @@ func (x *SearchResult) GetScrapedContent() *ScrapeResponse {
 	return nil
 }
 
-// ExtractRequest for structured data extraction
 type ExtractRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Urls  []string               `protobuf:"bytes,1,rep,name=urls,proto3" json:"urls,omitempty"`
-	// JSON schema for extraction
-	Schema string `protobuf:"bytes,2,opt,name=schema,proto3" json:"schema,omitempty"`
-	// Natural language prompt for extraction
-	Prompt         string `protobuf:"bytes,3,opt,name=prompt,proto3" json:"prompt,omitempty"`
-	IdempotencyKey string `protobuf:"bytes,10,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Urls           []string               `protobuf:"bytes,1,rep,name=urls,proto3" json:"urls,omitempty"`
+	Schema         string                 `protobuf:"bytes,2,opt,name=schema,proto3" json:"schema,omitempty"`
+	Prompt         string                 `protobuf:"bytes,3,opt,name=prompt,proto3" json:"prompt,omitempty"`
+	IdempotencyKey string                 `protobuf:"bytes,10,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ExtractRequest) Reset() {
 	*x = ExtractRequest{}
-	mi := &file_zapfetch_v1_scrape_proto_msgTypes[18]
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1507,7 +2270,7 @@ func (x *ExtractRequest) String() string {
 func (*ExtractRequest) ProtoMessage() {}
 
 func (x *ExtractRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_zapfetch_v1_scrape_proto_msgTypes[18]
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1520,7 +2283,7 @@ func (x *ExtractRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExtractRequest.ProtoReflect.Descriptor instead.
 func (*ExtractRequest) Descriptor() ([]byte, []int) {
-	return file_zapfetch_v1_scrape_proto_rawDescGZIP(), []int{18}
+	return file_zapfetch_v1_scrape_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ExtractRequest) GetUrls() []string {
@@ -1551,7 +2314,6 @@ func (x *ExtractRequest) GetIdempotencyKey() string {
 	return ""
 }
 
-// ExtractResponse with extracted data
 type ExtractResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Results       []*ExtractResult       `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty"`
@@ -1562,7 +2324,7 @@ type ExtractResponse struct {
 
 func (x *ExtractResponse) Reset() {
 	*x = ExtractResponse{}
-	mi := &file_zapfetch_v1_scrape_proto_msgTypes[19]
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1574,7 +2336,7 @@ func (x *ExtractResponse) String() string {
 func (*ExtractResponse) ProtoMessage() {}
 
 func (x *ExtractResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_zapfetch_v1_scrape_proto_msgTypes[19]
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1587,7 +2349,7 @@ func (x *ExtractResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExtractResponse.ProtoReflect.Descriptor instead.
 func (*ExtractResponse) Descriptor() ([]byte, []int) {
-	return file_zapfetch_v1_scrape_proto_rawDescGZIP(), []int{19}
+	return file_zapfetch_v1_scrape_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ExtractResponse) GetResults() []*ExtractResult {
@@ -1604,7 +2366,6 @@ func (x *ExtractResponse) GetTotal() int32 {
 	return 0
 }
 
-// ExtractResult from a single URL
 type ExtractResult struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
@@ -1616,7 +2377,7 @@ type ExtractResult struct {
 
 func (x *ExtractResult) Reset() {
 	*x = ExtractResult{}
-	mi := &file_zapfetch_v1_scrape_proto_msgTypes[20]
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1628,7 +2389,7 @@ func (x *ExtractResult) String() string {
 func (*ExtractResult) ProtoMessage() {}
 
 func (x *ExtractResult) ProtoReflect() protoreflect.Message {
-	mi := &file_zapfetch_v1_scrape_proto_msgTypes[20]
+	mi := &file_zapfetch_v1_scrape_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1641,7 +2402,7 @@ func (x *ExtractResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExtractResult.ProtoReflect.Descriptor instead.
 func (*ExtractResult) Descriptor() ([]byte, []int) {
-	return file_zapfetch_v1_scrape_proto_rawDescGZIP(), []int{20}
+	return file_zapfetch_v1_scrape_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ExtractResult) GetUrl() string {
@@ -1669,39 +2430,62 @@ var File_zapfetch_v1_scrape_proto protoreflect.FileDescriptor
 
 const file_zapfetch_v1_scrape_proto_rawDesc = "" +
 	"\n" +
-	"\x18zapfetch/v1/scrape.proto\x12\vzapfetch.v1\x1a\x18zapfetch/v1/common.proto\"\xfc\x04\n" +
-	"\rScrapeRequest\x12\x10\n" +
-	"\x03url\x18\x01 \x01(\tR\x03url\x121\n" +
-	"\x06format\x18\x02 \x01(\x0e2\x19.zapfetch.v1.OutputFormatR\x06format\x12!\n" +
-	"\finclude_html\x18\x03 \x01(\bR\vincludeHtml\x12)\n" +
-	"\x10include_markdown\x18\x04 \x01(\bR\x0fincludeMarkdown\x12#\n" +
-	"\rinclude_links\x18\x05 \x01(\bR\fincludeLinks\x12%\n" +
-	"\x0einclude_images\x18\x06 \x01(\bR\rincludeImages\x12*\n" +
-	"\x11wait_for_selector\x18\n" +
-	" \x01(\tR\x0fwaitForSelector\x12\x1d\n" +
+	"\x18zapfetch/v1/scrape.proto\x12\vzapfetch.v1\x1a\x18zapfetch/v1/common.proto\"\xa5\n" +
 	"\n" +
-	"timeout_ms\x18\v \x01(\x05R\ttimeoutMs\x12)\n" +
+	"\rScrapeRequest\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\x12-\n" +
+	"\aformats\x18\x02 \x03(\v2\x13.zapfetch.v1.FormatR\aformats\x12*\n" +
+	"\x11only_main_content\x18\x03 \x01(\bR\x0fonlyMainContent\x12,\n" +
+	"\x12only_clean_content\x18\x04 \x01(\bR\x10onlyCleanContent\x12!\n" +
+	"\finclude_tags\x18\x05 \x03(\tR\vincludeTags\x12!\n" +
+	"\fexclude_tags\x18\x06 \x03(\tR\vexcludeTags\x12\x17\n" +
+	"\amax_age\x18\a \x01(\x03R\x06maxAge\x12\x17\n" +
+	"\amin_age\x18\b \x01(\x03R\x06minAge\x12\x19\n" +
+	"\bwait_for\x18\n" +
+	" \x01(\x05R\awaitFor\x12\x18\n" +
+	"\atimeout\x18\v \x01(\x05R\atimeout\x12)\n" +
 	"\x10remove_selectors\x18\f \x03(\tR\x0fremoveSelectors\x12A\n" +
-	"\aheaders\x18\r \x03(\v2'.zapfetch.v1.ScrapeRequest.HeadersEntryR\aheaders\x12.\n" +
-	"\x05proxy\x18\x0e \x01(\v2\x18.zapfetch.v1.ProxyConfigR\x05proxy\x12\x16\n" +
-	"\x06mobile\x18\x0f \x01(\bR\x06mobile\x12&\n" +
-	"\x0fskip_ssl_verify\x18\x10 \x01(\bR\rskipSslVerify\x12'\n" +
-	"\x0fidempotency_key\x18\x14 \x01(\tR\x0eidempotencyKey\x1a:\n" +
+	"\aheaders\x18\r \x03(\v2'.zapfetch.v1.ScrapeRequest.HeadersEntryR\aheaders\x12,\n" +
+	"\x05proxy\x18\x0e \x01(\x0e2\x16.zapfetch.v1.ProxyModeR\x05proxy\x12\x16\n" +
+	"\x06mobile\x18\x0f \x01(\bR\x06mobile\x122\n" +
+	"\x15skip_tls_verification\x18\x10 \x01(\bR\x13skipTlsVerification\x121\n" +
+	"\blocation\x18\x11 \x01(\v2\x15.zapfetch.v1.LocationR\blocation\x120\n" +
+	"\x14remove_base64_images\x18\x12 \x01(\bR\x12removeBase64Images\x12\x1b\n" +
+	"\tblock_ads\x18\x13 \x01(\bR\bblockAds\x12-\n" +
+	"\aactions\x18\x14 \x03(\v2\x13.zapfetch.v1.ActionR\aactions\x12-\n" +
+	"\aparsers\x18\x15 \x03(\v2\x13.zapfetch.v1.ParserR\aparsers\x12'\n" +
+	"\x0fidempotency_key\x18\x1e \x01(\tR\x0eidempotencyKey\x125\n" +
+	"\x06format\x18d \x01(\x0e2\x19.zapfetch.v1.OutputFormatB\x02\x18\x01R\x06format\x12%\n" +
+	"\finclude_html\x18e \x01(\bB\x02\x18\x01R\vincludeHtml\x12-\n" +
+	"\x10include_markdown\x18f \x01(\bB\x02\x18\x01R\x0fincludeMarkdown\x12'\n" +
+	"\rinclude_links\x18g \x01(\bB\x02\x18\x01R\fincludeLinks\x12)\n" +
+	"\x0einclude_images\x18h \x01(\bB\x02\x18\x01R\rincludeImages\x12.\n" +
+	"\x11wait_for_selector\x18i \x01(\tB\x02\x18\x01R\x0fwaitForSelector\x12!\n" +
+	"\n" +
+	"timeout_ms\x18j \x01(\x05B\x02\x18\x01R\ttimeoutMs\x12?\n" +
+	"\fproxy_config\x18k \x01(\v2\x18.zapfetch.v1.ProxyConfigB\x02\x18\x01R\vproxyConfig\x12*\n" +
+	"\x0fskip_ssl_verify\x18l \x01(\bB\x02\x18\x01R\rskipSslVerify\x1a:\n" +
 	"\fHeadersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xe0\x02\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xf1\x03\n" +
 	"\x0eScrapeResponse\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x1a\n" +
 	"\bmarkdown\x18\x02 \x01(\tR\bmarkdown\x12\x12\n" +
 	"\x04html\x18\x03 \x01(\tR\x04html\x12\x19\n" +
-	"\braw_html\x18\x04 \x01(\tR\arawHtml\x12'\n" +
-	"\x05links\x18\x05 \x03(\v2\x11.zapfetch.v1.LinkR\x05links\x12*\n" +
-	"\x06images\x18\x06 \x03(\v2\x12.zapfetch.v1.ImageR\x06images\x121\n" +
+	"\braw_html\x18\x04 \x01(\tR\arawHtml\x12\x12\n" +
+	"\x04text\x18\x05 \x01(\tR\x04text\x12\x1e\n" +
+	"\n" +
+	"screenshot\x18\x06 \x01(\tR\n" +
+	"screenshot\x12\x18\n" +
+	"\asummary\x18\a \x01(\tR\asummary\x12'\n" +
+	"\x05links\x18\b \x03(\v2\x11.zapfetch.v1.LinkR\x05links\x12*\n" +
+	"\x06images\x18\t \x03(\v2\x12.zapfetch.v1.ImageR\x06images\x121\n" +
 	"\bmetadata\x18\n" +
 	" \x01(\v2\x15.zapfetch.v1.MetadataR\bmetadata\x12%\n" +
 	"\x04cost\x18\v \x01(\v2\x11.zapfetch.v1.CostR\x04cost\x12(\n" +
 	"\x05error\x18\f \x01(\v2\x12.zapfetch.v1.ErrorR\x05error\x12\x18\n" +
-	"\asuccess\x18\r \x01(\bR\asuccess\"Y\n" +
+	"\asuccess\x18\r \x01(\bR\asuccess\x12A\n" +
+	"\x0eactions_result\x18\x0e \x01(\v2\x1a.zapfetch.v1.ActionsResultR\ractionsResult\"Y\n" +
 	"\x13ScrapeAsyncResponse\x12\x15\n" +
 	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x12+\n" +
 	"\x05state\x18\x02 \x01(\x0e2\x15.zapfetch.v1.JobStateR\x05state\",\n" +
@@ -1713,17 +2497,22 @@ const file_zapfetch_v1_scrape_proto_rawDesc = "" +
 	"\x06result\x18\x03 \x01(\v2\x1b.zapfetch.v1.ScrapeResponseR\x06result\x12\x1a\n" +
 	"\bprogress\x18\x04 \x01(\x01R\bprogress\x12\"\n" +
 	"\rcreated_at_ms\x18\x05 \x01(\x03R\vcreatedAtMs\x12&\n" +
-	"\x0fcompleted_at_ms\x18\x06 \x01(\x03R\rcompletedAtMs\"\x87\x01\n" +
+	"\x0fcompleted_at_ms\x18\x06 \x01(\x03R\rcompletedAtMs\"\xd7\x02\n" +
 	"\x12BatchScrapeRequest\x12\x12\n" +
-	"\x04urls\x18\x01 \x03(\tR\x04urls\x124\n" +
-	"\aoptions\x18\x02 \x01(\v2\x1a.zapfetch.v1.ScrapeRequestR\aoptions\x12'\n" +
-	"\x0fidempotency_key\x18\x03 \x01(\tR\x0eidempotencyKey\"o\n" +
+	"\x04urls\x18\x01 \x03(\tR\x04urls\x12A\n" +
+	"\x0escrape_options\x18\x02 \x01(\v2\x1a.zapfetch.v1.ScrapeRequestR\rscrapeOptions\x12.\n" +
+	"\awebhook\x18\x03 \x01(\v2\x14.zapfetch.v1.WebhookR\awebhook\x12'\n" +
+	"\x0fmax_concurrency\x18\x04 \x01(\x05R\x0emaxConcurrency\x12.\n" +
+	"\x13ignore_invalid_urls\x18\x05 \x01(\bR\x11ignoreInvalidUrls\x12'\n" +
+	"\x0fidempotency_key\x18\n" +
+	" \x01(\tR\x0eidempotencyKey\x128\n" +
+	"\aoptions\x18d \x01(\v2\x1a.zapfetch.v1.ScrapeRequestB\x02\x18\x01R\aoptions\"o\n" +
 	"\x13BatchScrapeResponse\x12\x15\n" +
 	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x12+\n" +
 	"\x05state\x18\x02 \x01(\x0e2\x15.zapfetch.v1.JobStateR\x05state\x12\x14\n" +
 	"\x05total\x18\x03 \x01(\x05R\x05total\"1\n" +
 	"\x18GetBatchScrapeJobRequest\x12\x15\n" +
-	"\x06job_id\x18\x01 \x01(\tR\x05jobId\"\x94\x02\n" +
+	"\x06job_id\x18\x01 \x01(\tR\x05jobId\"\xdf\x01\n" +
 	"\x16BatchScrapeJobResponse\x12\x15\n" +
 	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x12+\n" +
 	"\x05state\x18\x02 \x01(\x0e2\x15.zapfetch.v1.JobStateR\x05state\x12\x14\n" +
@@ -1731,29 +2520,49 @@ const file_zapfetch_v1_scrape_proto_rawDesc = "" +
 	"\tcompleted\x18\x04 \x01(\x05R\tcompleted\x12\x16\n" +
 	"\x06failed\x18\x05 \x01(\x05R\x06failed\x125\n" +
 	"\aresults\x18\n" +
-	" \x03(\v2\x1b.zapfetch.v1.ScrapeResponseR\aresults\x123\n" +
-	"\x06errors\x18\v \x03(\v2\x1b.zapfetch.v1.ScrapeResponseR\x06errors\"\xa3\x05\n" +
+	" \x03(\v2\x1b.zapfetch.v1.ScrapeResponseR\aresults\"d\n" +
+	"\x19BatchScrapeErrorsResponse\x12\x15\n" +
+	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x120\n" +
+	"\x06errors\x18\x02 \x03(\v2\x18.zapfetch.v1.ScrapeErrorR\x06errors\"y\n" +
+	"\vScrapeError\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\x12\x14\n" +
+	"\x05error\x18\x02 \x01(\tR\x05error\x12\x1f\n" +
+	"\vstatus_code\x18\x03 \x01(\x05R\n" +
+	"statusCode\x12!\n" +
+	"\ftimestamp_ms\x18\x04 \x01(\x03R\vtimestampMs\"\xef\t\n" +
 	"\fCrawlRequest\x12\x10\n" +
-	"\x03url\x18\x01 \x01(\tR\x03url\x12\x1b\n" +
-	"\tmax_pages\x18\x02 \x01(\x05R\bmaxPages\x12\x1b\n" +
-	"\tmax_depth\x18\x03 \x01(\x05R\bmaxDepth\x121\n" +
-	"\x06format\x18\x04 \x01(\x0e2\x19.zapfetch.v1.OutputFormatR\x06format\x12!\n" +
-	"\finclude_html\x18\x05 \x01(\bR\vincludeHtml\x12)\n" +
-	"\x10include_markdown\x18\x06 \x01(\bR\x0fincludeMarkdown\x12#\n" +
-	"\rinclude_links\x18\a \x01(\bR\fincludeLinks\x12)\n" +
-	"\x10include_patterns\x18\n" +
-	" \x03(\tR\x0fincludePatterns\x12)\n" +
-	"\x10exclude_patterns\x18\v \x03(\tR\x0fexcludePatterns\x12)\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\x12\x16\n" +
+	"\x06prompt\x18\x02 \x01(\tR\x06prompt\x12#\n" +
+	"\rexclude_paths\x18\x03 \x03(\tR\fexcludePaths\x12#\n" +
+	"\rinclude_paths\x18\x04 \x03(\tR\fincludePaths\x12.\n" +
+	"\x13max_discovery_depth\x18\x05 \x01(\x05R\x11maxDiscoveryDepth\x12\x18\n" +
+	"\asitemap\x18\x06 \x01(\tR\asitemap\x126\n" +
+	"\x17ignore_query_parameters\x18\a \x01(\bR\x15ignoreQueryParameters\x12)\n" +
+	"\x11regex_on_full_url\x18\b \x01(\bR\x0eregexOnFullUrl\x12\x14\n" +
+	"\x05limit\x18\t \x01(\x05R\x05limit\x12.\n" +
+	"\x13crawl_entire_domain\x18\n" +
+	" \x01(\bR\x11crawlEntireDomain\x120\n" +
+	"\x14allow_external_links\x18\v \x01(\bR\x12allowExternalLinks\x12)\n" +
 	"\x10allow_subdomains\x18\f \x01(\bR\x0fallowSubdomains\x12*\n" +
-	"\x11wait_for_selector\x18\r \x01(\tR\x0fwaitForSelector\x12\x1d\n" +
+	"\x11ignore_robots_txt\x18\r \x01(\bR\x0fignoreRobotsTxt\x12*\n" +
+	"\x11robots_user_agent\x18\x0e \x01(\tR\x0frobotsUserAgent\x12\x14\n" +
+	"\x05delay\x18\x0f \x01(\x01R\x05delay\x12'\n" +
+	"\x0fmax_concurrency\x18\x10 \x01(\x05R\x0emaxConcurrency\x12.\n" +
+	"\awebhook\x18\x11 \x01(\v2\x14.zapfetch.v1.WebhookR\awebhook\x12A\n" +
+	"\x0escrape_options\x18\x12 \x01(\v2\x1a.zapfetch.v1.ScrapeRequestR\rscrapeOptions\x12'\n" +
+	"\x0fidempotency_key\x18\x14 \x01(\tR\x0eidempotencyKey\x12\x1f\n" +
+	"\tmax_pages\x18d \x01(\x05B\x02\x18\x01R\bmaxPages\x12\x1f\n" +
+	"\tmax_depth\x18e \x01(\x05B\x02\x18\x01R\bmaxDepth\x125\n" +
+	"\x06format\x18f \x01(\x0e2\x19.zapfetch.v1.OutputFormatB\x02\x18\x01R\x06format\x12%\n" +
+	"\finclude_html\x18g \x01(\bB\x02\x18\x01R\vincludeHtml\x12-\n" +
+	"\x10include_markdown\x18h \x01(\bB\x02\x18\x01R\x0fincludeMarkdown\x12'\n" +
+	"\rinclude_links\x18i \x01(\bB\x02\x18\x01R\fincludeLinks\x12-\n" +
+	"\x10include_patterns\x18j \x03(\tB\x02\x18\x01R\x0fincludePatterns\x12-\n" +
+	"\x10exclude_patterns\x18k \x03(\tB\x02\x18\x01R\x0fexcludePatterns\x12.\n" +
+	"\x11wait_for_selector\x18l \x01(\tB\x02\x18\x01R\x0fwaitForSelector\x12!\n" +
 	"\n" +
-	"timeout_ms\x18\x0e \x01(\x05R\ttimeoutMs\x12@\n" +
-	"\aheaders\x18\x0f \x03(\v2&.zapfetch.v1.CrawlRequest.HeadersEntryR\aheaders\x12.\n" +
-	"\x05proxy\x18\x10 \x01(\v2\x18.zapfetch.v1.ProxyConfigR\x05proxy\x12'\n" +
-	"\x0fidempotency_key\x18\x14 \x01(\tR\x0eidempotencyKey\x1a:\n" +
-	"\fHeadersEntry\x12\x10\n" +
-	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"t\n" +
+	"timeout_ms\x18m \x01(\x05B\x02\x18\x01R\ttimeoutMs\x12?\n" +
+	"\fproxy_config\x18n \x01(\v2\x18.zapfetch.v1.ProxyConfigB\x02\x18\x01R\vproxyConfig\"t\n" +
 	"\rCrawlResponse\x12\x15\n" +
 	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x12+\n" +
 	"\x05state\x18\x02 \x01(\x0e2\x15.zapfetch.v1.JobStateR\x05state\x12\x1f\n" +
@@ -1769,38 +2578,64 @@ const file_zapfetch_v1_scrape_proto_rawDesc = "" +
 	"\x0fcompleted_pages\x18\x04 \x01(\x05R\x0ecompletedPages\x125\n" +
 	"\aresults\x18\n" +
 	" \x03(\v2\x1b.zapfetch.v1.ScrapeResponseR\aresults\x12\x1a\n" +
-	"\bprogress\x18\v \x01(\x01R\bprogress\"\x82\x02\n" +
+	"\bprogress\x18\v \x01(\x01R\bprogress\"^\n" +
+	"\x13CrawlErrorsResponse\x12\x15\n" +
+	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x120\n" +
+	"\x06errors\x18\x02 \x03(\v2\x18.zapfetch.v1.ScrapeErrorR\x06errors\"\xb5\x04\n" +
 	"\n" +
 	"MapRequest\x12\x10\n" +
-	"\x03url\x18\x01 \x01(\tR\x03url\x12\x1b\n" +
-	"\tmax_pages\x18\x02 \x01(\x05R\bmaxPages\x12\x1b\n" +
-	"\tmax_depth\x18\x03 \x01(\x05R\bmaxDepth\x12)\n" +
-	"\x10include_patterns\x18\x04 \x03(\tR\x0fincludePatterns\x12)\n" +
-	"\x10exclude_patterns\x18\x05 \x03(\tR\x0fexcludePatterns\x12)\n" +
-	"\x10allow_subdomains\x18\x06 \x01(\bR\x0fallowSubdomains\x12'\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\x12\x16\n" +
+	"\x06search\x18\x02 \x01(\tR\x06search\x12\x18\n" +
+	"\asitemap\x18\x03 \x01(\tR\asitemap\x12-\n" +
+	"\x12include_subdomains\x18\x04 \x01(\bR\x11includeSubdomains\x126\n" +
+	"\x17ignore_query_parameters\x18\x05 \x01(\bR\x15ignoreQueryParameters\x12!\n" +
+	"\fignore_cache\x18\x06 \x01(\bR\vignoreCache\x12\x14\n" +
+	"\x05limit\x18\a \x01(\x05R\x05limit\x12\x18\n" +
+	"\atimeout\x18\b \x01(\x05R\atimeout\x121\n" +
+	"\blocation\x18\t \x01(\v2\x15.zapfetch.v1.LocationR\blocation\x12'\n" +
 	"\x0fidempotency_key\x18\n" +
-	" \x01(\tR\x0eidempotencyKey\"~\n" +
-	"\vMapResponse\x12\x10\n" +
+	" \x01(\tR\x0eidempotencyKey\x12\x1f\n" +
+	"\tmax_pages\x18d \x01(\x05B\x02\x18\x01R\bmaxPages\x12\x1f\n" +
+	"\tmax_depth\x18e \x01(\x05B\x02\x18\x01R\bmaxDepth\x12-\n" +
+	"\x10include_patterns\x18f \x03(\tB\x02\x18\x01R\x0fincludePatterns\x12-\n" +
+	"\x10exclude_patterns\x18g \x03(\tB\x02\x18\x01R\x0fexcludePatterns\x12-\n" +
+	"\x10allow_subdomains\x18h \x01(\bB\x02\x18\x01R\x0fallowSubdomains\"T\n" +
+	"\bMapEntry\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x14\n" +
-	"\x05links\x18\x02 \x03(\tR\x05links\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\"\x95\x01\n" +
+	"\vMapResponse\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\x12+\n" +
+	"\x05links\x18\x02 \x03(\v2\x15.zapfetch.v1.MapEntryR\x05links\x12\x14\n" +
 	"\x05total\x18\x03 \x01(\x05R\x05total\x121\n" +
-	"\bmetadata\x18\x04 \x01(\v2\x15.zapfetch.v1.MetadataR\bmetadata\"\xbe\x01\n" +
+	"\bmetadata\x18\x04 \x01(\v2\x15.zapfetch.v1.MetadataR\bmetadata\"\xdd\x03\n" +
 	"\rSearchRequest\x12\x14\n" +
 	"\x05query\x18\x01 \x01(\tR\x05query\x12\x14\n" +
-	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12%\n" +
-	"\x0escrape_results\x18\x03 \x01(\bR\rscrapeResults\x121\n" +
-	"\x06format\x18\x04 \x01(\x0e2\x19.zapfetch.v1.OutputFormatR\x06format\x12'\n" +
-	"\x0fidempotency_key\x18\n" +
-	" \x01(\tR\x0eidempotencyKey\"q\n" +
+	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x18\n" +
+	"\asources\x18\x03 \x03(\tR\asources\x12\x1e\n" +
+	"\n" +
+	"categories\x18\x04 \x03(\tR\n" +
+	"categories\x12'\n" +
+	"\x0finclude_domains\x18\x05 \x03(\tR\x0eincludeDomains\x12'\n" +
+	"\x0fexclude_domains\x18\x06 \x03(\tR\x0eexcludeDomains\x12\x10\n" +
+	"\x03tbs\x18\a \x01(\tR\x03tbs\x12\x1a\n" +
+	"\blocation\x18\b \x01(\tR\blocation\x12\x18\n" +
+	"\acountry\x18\t \x01(\tR\acountry\x12A\n" +
+	"\x0escrape_options\x18\n" +
+	" \x01(\v2\x1a.zapfetch.v1.ScrapeRequestR\rscrapeOptions\x12'\n" +
+	"\x0fidempotency_key\x18\x14 \x01(\tR\x0eidempotencyKey\x12)\n" +
+	"\x0escrape_results\x18d \x01(\bB\x02\x18\x01R\rscrapeResults\x125\n" +
+	"\x06format\x18e \x01(\x0e2\x19.zapfetch.v1.OutputFormatB\x02\x18\x01R\x06format\"q\n" +
 	"\x0eSearchResponse\x12\x14\n" +
 	"\x05query\x18\x01 \x01(\tR\x05query\x123\n" +
 	"\aresults\x18\x02 \x03(\v2\x19.zapfetch.v1.SearchResultR\aresults\x12\x14\n" +
-	"\x05total\x18\x03 \x01(\x05R\x05total\"\x9e\x01\n" +
+	"\x05total\x18\x03 \x01(\x05R\x05total\"\xba\x01\n" +
 	"\fSearchResult\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
-	"\vdescription\x18\x03 \x01(\tR\vdescription\x12D\n" +
-	"\x0fscraped_content\x18\x04 \x01(\v2\x1b.zapfetch.v1.ScrapeResponseR\x0escrapedContent\"}\n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x1a\n" +
+	"\bcategory\x18\x04 \x01(\tR\bcategory\x12D\n" +
+	"\x0fscraped_content\x18\x05 \x01(\v2\x1b.zapfetch.v1.ScrapeResponseR\x0escrapedContent\"}\n" +
 	"\x0eExtractRequest\x12\x12\n" +
 	"\x04urls\x18\x01 \x03(\tR\x04urls\x12\x16\n" +
 	"\x06schema\x18\x02 \x01(\tR\x06schema\x12\x16\n" +
@@ -1838,94 +2673,117 @@ func file_zapfetch_v1_scrape_proto_rawDescGZIP() []byte {
 	return file_zapfetch_v1_scrape_proto_rawDescData
 }
 
-var file_zapfetch_v1_scrape_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_zapfetch_v1_scrape_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_zapfetch_v1_scrape_proto_goTypes = []any{
-	(*ScrapeRequest)(nil),            // 0: zapfetch.v1.ScrapeRequest
-	(*ScrapeResponse)(nil),           // 1: zapfetch.v1.ScrapeResponse
-	(*ScrapeAsyncResponse)(nil),      // 2: zapfetch.v1.ScrapeAsyncResponse
-	(*GetScrapeJobRequest)(nil),      // 3: zapfetch.v1.GetScrapeJobRequest
-	(*ScrapeJobResponse)(nil),        // 4: zapfetch.v1.ScrapeJobResponse
-	(*BatchScrapeRequest)(nil),       // 5: zapfetch.v1.BatchScrapeRequest
-	(*BatchScrapeResponse)(nil),      // 6: zapfetch.v1.BatchScrapeResponse
-	(*GetBatchScrapeJobRequest)(nil), // 7: zapfetch.v1.GetBatchScrapeJobRequest
-	(*BatchScrapeJobResponse)(nil),   // 8: zapfetch.v1.BatchScrapeJobResponse
-	(*CrawlRequest)(nil),             // 9: zapfetch.v1.CrawlRequest
-	(*CrawlResponse)(nil),            // 10: zapfetch.v1.CrawlResponse
-	(*GetCrawlJobRequest)(nil),       // 11: zapfetch.v1.GetCrawlJobRequest
-	(*CrawlJobResponse)(nil),         // 12: zapfetch.v1.CrawlJobResponse
-	(*MapRequest)(nil),               // 13: zapfetch.v1.MapRequest
-	(*MapResponse)(nil),              // 14: zapfetch.v1.MapResponse
-	(*SearchRequest)(nil),            // 15: zapfetch.v1.SearchRequest
-	(*SearchResponse)(nil),           // 16: zapfetch.v1.SearchResponse
-	(*SearchResult)(nil),             // 17: zapfetch.v1.SearchResult
-	(*ExtractRequest)(nil),           // 18: zapfetch.v1.ExtractRequest
-	(*ExtractResponse)(nil),          // 19: zapfetch.v1.ExtractResponse
-	(*ExtractResult)(nil),            // 20: zapfetch.v1.ExtractResult
-	nil,                              // 21: zapfetch.v1.ScrapeRequest.HeadersEntry
-	nil,                              // 22: zapfetch.v1.CrawlRequest.HeadersEntry
-	(OutputFormat)(0),                // 23: zapfetch.v1.OutputFormat
-	(*ProxyConfig)(nil),              // 24: zapfetch.v1.ProxyConfig
-	(*Link)(nil),                     // 25: zapfetch.v1.Link
-	(*Image)(nil),                    // 26: zapfetch.v1.Image
-	(*Metadata)(nil),                 // 27: zapfetch.v1.Metadata
-	(*Cost)(nil),                     // 28: zapfetch.v1.Cost
-	(*Error)(nil),                    // 29: zapfetch.v1.Error
-	(JobState)(0),                    // 30: zapfetch.v1.JobState
+	(*ScrapeRequest)(nil),             // 0: zapfetch.v1.ScrapeRequest
+	(*ScrapeResponse)(nil),            // 1: zapfetch.v1.ScrapeResponse
+	(*ScrapeAsyncResponse)(nil),       // 2: zapfetch.v1.ScrapeAsyncResponse
+	(*GetScrapeJobRequest)(nil),       // 3: zapfetch.v1.GetScrapeJobRequest
+	(*ScrapeJobResponse)(nil),         // 4: zapfetch.v1.ScrapeJobResponse
+	(*BatchScrapeRequest)(nil),        // 5: zapfetch.v1.BatchScrapeRequest
+	(*BatchScrapeResponse)(nil),       // 6: zapfetch.v1.BatchScrapeResponse
+	(*GetBatchScrapeJobRequest)(nil),  // 7: zapfetch.v1.GetBatchScrapeJobRequest
+	(*BatchScrapeJobResponse)(nil),    // 8: zapfetch.v1.BatchScrapeJobResponse
+	(*BatchScrapeErrorsResponse)(nil), // 9: zapfetch.v1.BatchScrapeErrorsResponse
+	(*ScrapeError)(nil),               // 10: zapfetch.v1.ScrapeError
+	(*CrawlRequest)(nil),              // 11: zapfetch.v1.CrawlRequest
+	(*CrawlResponse)(nil),             // 12: zapfetch.v1.CrawlResponse
+	(*GetCrawlJobRequest)(nil),        // 13: zapfetch.v1.GetCrawlJobRequest
+	(*CrawlJobResponse)(nil),          // 14: zapfetch.v1.CrawlJobResponse
+	(*CrawlErrorsResponse)(nil),       // 15: zapfetch.v1.CrawlErrorsResponse
+	(*MapRequest)(nil),                // 16: zapfetch.v1.MapRequest
+	(*MapEntry)(nil),                  // 17: zapfetch.v1.MapEntry
+	(*MapResponse)(nil),               // 18: zapfetch.v1.MapResponse
+	(*SearchRequest)(nil),             // 19: zapfetch.v1.SearchRequest
+	(*SearchResponse)(nil),            // 20: zapfetch.v1.SearchResponse
+	(*SearchResult)(nil),              // 21: zapfetch.v1.SearchResult
+	(*ExtractRequest)(nil),            // 22: zapfetch.v1.ExtractRequest
+	(*ExtractResponse)(nil),           // 23: zapfetch.v1.ExtractResponse
+	(*ExtractResult)(nil),             // 24: zapfetch.v1.ExtractResult
+	nil,                               // 25: zapfetch.v1.ScrapeRequest.HeadersEntry
+	(*Format)(nil),                    // 26: zapfetch.v1.Format
+	(ProxyMode)(0),                    // 27: zapfetch.v1.ProxyMode
+	(*Location)(nil),                  // 28: zapfetch.v1.Location
+	(*Action)(nil),                    // 29: zapfetch.v1.Action
+	(*Parser)(nil),                    // 30: zapfetch.v1.Parser
+	(OutputFormat)(0),                 // 31: zapfetch.v1.OutputFormat
+	(*ProxyConfig)(nil),               // 32: zapfetch.v1.ProxyConfig
+	(*Link)(nil),                      // 33: zapfetch.v1.Link
+	(*Image)(nil),                     // 34: zapfetch.v1.Image
+	(*Metadata)(nil),                  // 35: zapfetch.v1.Metadata
+	(*Cost)(nil),                      // 36: zapfetch.v1.Cost
+	(*Error)(nil),                     // 37: zapfetch.v1.Error
+	(*ActionsResult)(nil),             // 38: zapfetch.v1.ActionsResult
+	(JobState)(0),                     // 39: zapfetch.v1.JobState
+	(*Webhook)(nil),                   // 40: zapfetch.v1.Webhook
 }
 var file_zapfetch_v1_scrape_proto_depIdxs = []int32{
-	23, // 0: zapfetch.v1.ScrapeRequest.format:type_name -> zapfetch.v1.OutputFormat
-	21, // 1: zapfetch.v1.ScrapeRequest.headers:type_name -> zapfetch.v1.ScrapeRequest.HeadersEntry
-	24, // 2: zapfetch.v1.ScrapeRequest.proxy:type_name -> zapfetch.v1.ProxyConfig
-	25, // 3: zapfetch.v1.ScrapeResponse.links:type_name -> zapfetch.v1.Link
-	26, // 4: zapfetch.v1.ScrapeResponse.images:type_name -> zapfetch.v1.Image
-	27, // 5: zapfetch.v1.ScrapeResponse.metadata:type_name -> zapfetch.v1.Metadata
-	28, // 6: zapfetch.v1.ScrapeResponse.cost:type_name -> zapfetch.v1.Cost
-	29, // 7: zapfetch.v1.ScrapeResponse.error:type_name -> zapfetch.v1.Error
-	30, // 8: zapfetch.v1.ScrapeAsyncResponse.state:type_name -> zapfetch.v1.JobState
-	30, // 9: zapfetch.v1.ScrapeJobResponse.state:type_name -> zapfetch.v1.JobState
-	1,  // 10: zapfetch.v1.ScrapeJobResponse.result:type_name -> zapfetch.v1.ScrapeResponse
-	0,  // 11: zapfetch.v1.BatchScrapeRequest.options:type_name -> zapfetch.v1.ScrapeRequest
-	30, // 12: zapfetch.v1.BatchScrapeResponse.state:type_name -> zapfetch.v1.JobState
-	30, // 13: zapfetch.v1.BatchScrapeJobResponse.state:type_name -> zapfetch.v1.JobState
-	1,  // 14: zapfetch.v1.BatchScrapeJobResponse.results:type_name -> zapfetch.v1.ScrapeResponse
-	1,  // 15: zapfetch.v1.BatchScrapeJobResponse.errors:type_name -> zapfetch.v1.ScrapeResponse
-	23, // 16: zapfetch.v1.CrawlRequest.format:type_name -> zapfetch.v1.OutputFormat
-	22, // 17: zapfetch.v1.CrawlRequest.headers:type_name -> zapfetch.v1.CrawlRequest.HeadersEntry
-	24, // 18: zapfetch.v1.CrawlRequest.proxy:type_name -> zapfetch.v1.ProxyConfig
-	30, // 19: zapfetch.v1.CrawlResponse.state:type_name -> zapfetch.v1.JobState
-	30, // 20: zapfetch.v1.CrawlJobResponse.state:type_name -> zapfetch.v1.JobState
-	1,  // 21: zapfetch.v1.CrawlJobResponse.results:type_name -> zapfetch.v1.ScrapeResponse
-	27, // 22: zapfetch.v1.MapResponse.metadata:type_name -> zapfetch.v1.Metadata
-	23, // 23: zapfetch.v1.SearchRequest.format:type_name -> zapfetch.v1.OutputFormat
-	17, // 24: zapfetch.v1.SearchResponse.results:type_name -> zapfetch.v1.SearchResult
-	1,  // 25: zapfetch.v1.SearchResult.scraped_content:type_name -> zapfetch.v1.ScrapeResponse
-	20, // 26: zapfetch.v1.ExtractResponse.results:type_name -> zapfetch.v1.ExtractResult
-	29, // 27: zapfetch.v1.ExtractResult.error:type_name -> zapfetch.v1.Error
-	0,  // 28: zapfetch.v1.ZapfetchService.Scrape:input_type -> zapfetch.v1.ScrapeRequest
-	0,  // 29: zapfetch.v1.ZapfetchService.ScrapeAsync:input_type -> zapfetch.v1.ScrapeRequest
-	3,  // 30: zapfetch.v1.ZapfetchService.GetScrapeJob:input_type -> zapfetch.v1.GetScrapeJobRequest
-	5,  // 31: zapfetch.v1.ZapfetchService.BatchScrape:input_type -> zapfetch.v1.BatchScrapeRequest
-	7,  // 32: zapfetch.v1.ZapfetchService.GetBatchScrapeJob:input_type -> zapfetch.v1.GetBatchScrapeJobRequest
-	9,  // 33: zapfetch.v1.ZapfetchService.Crawl:input_type -> zapfetch.v1.CrawlRequest
-	11, // 34: zapfetch.v1.ZapfetchService.GetCrawlJob:input_type -> zapfetch.v1.GetCrawlJobRequest
-	13, // 35: zapfetch.v1.ZapfetchService.Map:input_type -> zapfetch.v1.MapRequest
-	15, // 36: zapfetch.v1.ZapfetchService.Search:input_type -> zapfetch.v1.SearchRequest
-	18, // 37: zapfetch.v1.ZapfetchService.Extract:input_type -> zapfetch.v1.ExtractRequest
-	1,  // 38: zapfetch.v1.ZapfetchService.Scrape:output_type -> zapfetch.v1.ScrapeResponse
-	2,  // 39: zapfetch.v1.ZapfetchService.ScrapeAsync:output_type -> zapfetch.v1.ScrapeAsyncResponse
-	4,  // 40: zapfetch.v1.ZapfetchService.GetScrapeJob:output_type -> zapfetch.v1.ScrapeJobResponse
-	6,  // 41: zapfetch.v1.ZapfetchService.BatchScrape:output_type -> zapfetch.v1.BatchScrapeResponse
-	8,  // 42: zapfetch.v1.ZapfetchService.GetBatchScrapeJob:output_type -> zapfetch.v1.BatchScrapeJobResponse
-	10, // 43: zapfetch.v1.ZapfetchService.Crawl:output_type -> zapfetch.v1.CrawlResponse
-	12, // 44: zapfetch.v1.ZapfetchService.GetCrawlJob:output_type -> zapfetch.v1.CrawlJobResponse
-	14, // 45: zapfetch.v1.ZapfetchService.Map:output_type -> zapfetch.v1.MapResponse
-	16, // 46: zapfetch.v1.ZapfetchService.Search:output_type -> zapfetch.v1.SearchResponse
-	19, // 47: zapfetch.v1.ZapfetchService.Extract:output_type -> zapfetch.v1.ExtractResponse
-	38, // [38:48] is the sub-list for method output_type
-	28, // [28:38] is the sub-list for method input_type
-	28, // [28:28] is the sub-list for extension type_name
-	28, // [28:28] is the sub-list for extension extendee
-	0,  // [0:28] is the sub-list for field type_name
+	26, // 0: zapfetch.v1.ScrapeRequest.formats:type_name -> zapfetch.v1.Format
+	25, // 1: zapfetch.v1.ScrapeRequest.headers:type_name -> zapfetch.v1.ScrapeRequest.HeadersEntry
+	27, // 2: zapfetch.v1.ScrapeRequest.proxy:type_name -> zapfetch.v1.ProxyMode
+	28, // 3: zapfetch.v1.ScrapeRequest.location:type_name -> zapfetch.v1.Location
+	29, // 4: zapfetch.v1.ScrapeRequest.actions:type_name -> zapfetch.v1.Action
+	30, // 5: zapfetch.v1.ScrapeRequest.parsers:type_name -> zapfetch.v1.Parser
+	31, // 6: zapfetch.v1.ScrapeRequest.format:type_name -> zapfetch.v1.OutputFormat
+	32, // 7: zapfetch.v1.ScrapeRequest.proxy_config:type_name -> zapfetch.v1.ProxyConfig
+	33, // 8: zapfetch.v1.ScrapeResponse.links:type_name -> zapfetch.v1.Link
+	34, // 9: zapfetch.v1.ScrapeResponse.images:type_name -> zapfetch.v1.Image
+	35, // 10: zapfetch.v1.ScrapeResponse.metadata:type_name -> zapfetch.v1.Metadata
+	36, // 11: zapfetch.v1.ScrapeResponse.cost:type_name -> zapfetch.v1.Cost
+	37, // 12: zapfetch.v1.ScrapeResponse.error:type_name -> zapfetch.v1.Error
+	38, // 13: zapfetch.v1.ScrapeResponse.actions_result:type_name -> zapfetch.v1.ActionsResult
+	39, // 14: zapfetch.v1.ScrapeAsyncResponse.state:type_name -> zapfetch.v1.JobState
+	39, // 15: zapfetch.v1.ScrapeJobResponse.state:type_name -> zapfetch.v1.JobState
+	1,  // 16: zapfetch.v1.ScrapeJobResponse.result:type_name -> zapfetch.v1.ScrapeResponse
+	0,  // 17: zapfetch.v1.BatchScrapeRequest.scrape_options:type_name -> zapfetch.v1.ScrapeRequest
+	40, // 18: zapfetch.v1.BatchScrapeRequest.webhook:type_name -> zapfetch.v1.Webhook
+	0,  // 19: zapfetch.v1.BatchScrapeRequest.options:type_name -> zapfetch.v1.ScrapeRequest
+	39, // 20: zapfetch.v1.BatchScrapeResponse.state:type_name -> zapfetch.v1.JobState
+	39, // 21: zapfetch.v1.BatchScrapeJobResponse.state:type_name -> zapfetch.v1.JobState
+	1,  // 22: zapfetch.v1.BatchScrapeJobResponse.results:type_name -> zapfetch.v1.ScrapeResponse
+	10, // 23: zapfetch.v1.BatchScrapeErrorsResponse.errors:type_name -> zapfetch.v1.ScrapeError
+	40, // 24: zapfetch.v1.CrawlRequest.webhook:type_name -> zapfetch.v1.Webhook
+	0,  // 25: zapfetch.v1.CrawlRequest.scrape_options:type_name -> zapfetch.v1.ScrapeRequest
+	31, // 26: zapfetch.v1.CrawlRequest.format:type_name -> zapfetch.v1.OutputFormat
+	32, // 27: zapfetch.v1.CrawlRequest.proxy_config:type_name -> zapfetch.v1.ProxyConfig
+	39, // 28: zapfetch.v1.CrawlResponse.state:type_name -> zapfetch.v1.JobState
+	39, // 29: zapfetch.v1.CrawlJobResponse.state:type_name -> zapfetch.v1.JobState
+	1,  // 30: zapfetch.v1.CrawlJobResponse.results:type_name -> zapfetch.v1.ScrapeResponse
+	10, // 31: zapfetch.v1.CrawlErrorsResponse.errors:type_name -> zapfetch.v1.ScrapeError
+	28, // 32: zapfetch.v1.MapRequest.location:type_name -> zapfetch.v1.Location
+	17, // 33: zapfetch.v1.MapResponse.links:type_name -> zapfetch.v1.MapEntry
+	35, // 34: zapfetch.v1.MapResponse.metadata:type_name -> zapfetch.v1.Metadata
+	0,  // 35: zapfetch.v1.SearchRequest.scrape_options:type_name -> zapfetch.v1.ScrapeRequest
+	31, // 36: zapfetch.v1.SearchRequest.format:type_name -> zapfetch.v1.OutputFormat
+	21, // 37: zapfetch.v1.SearchResponse.results:type_name -> zapfetch.v1.SearchResult
+	1,  // 38: zapfetch.v1.SearchResult.scraped_content:type_name -> zapfetch.v1.ScrapeResponse
+	24, // 39: zapfetch.v1.ExtractResponse.results:type_name -> zapfetch.v1.ExtractResult
+	37, // 40: zapfetch.v1.ExtractResult.error:type_name -> zapfetch.v1.Error
+	0,  // 41: zapfetch.v1.ZapfetchService.Scrape:input_type -> zapfetch.v1.ScrapeRequest
+	0,  // 42: zapfetch.v1.ZapfetchService.ScrapeAsync:input_type -> zapfetch.v1.ScrapeRequest
+	3,  // 43: zapfetch.v1.ZapfetchService.GetScrapeJob:input_type -> zapfetch.v1.GetScrapeJobRequest
+	5,  // 44: zapfetch.v1.ZapfetchService.BatchScrape:input_type -> zapfetch.v1.BatchScrapeRequest
+	7,  // 45: zapfetch.v1.ZapfetchService.GetBatchScrapeJob:input_type -> zapfetch.v1.GetBatchScrapeJobRequest
+	11, // 46: zapfetch.v1.ZapfetchService.Crawl:input_type -> zapfetch.v1.CrawlRequest
+	13, // 47: zapfetch.v1.ZapfetchService.GetCrawlJob:input_type -> zapfetch.v1.GetCrawlJobRequest
+	16, // 48: zapfetch.v1.ZapfetchService.Map:input_type -> zapfetch.v1.MapRequest
+	19, // 49: zapfetch.v1.ZapfetchService.Search:input_type -> zapfetch.v1.SearchRequest
+	22, // 50: zapfetch.v1.ZapfetchService.Extract:input_type -> zapfetch.v1.ExtractRequest
+	1,  // 51: zapfetch.v1.ZapfetchService.Scrape:output_type -> zapfetch.v1.ScrapeResponse
+	2,  // 52: zapfetch.v1.ZapfetchService.ScrapeAsync:output_type -> zapfetch.v1.ScrapeAsyncResponse
+	4,  // 53: zapfetch.v1.ZapfetchService.GetScrapeJob:output_type -> zapfetch.v1.ScrapeJobResponse
+	6,  // 54: zapfetch.v1.ZapfetchService.BatchScrape:output_type -> zapfetch.v1.BatchScrapeResponse
+	8,  // 55: zapfetch.v1.ZapfetchService.GetBatchScrapeJob:output_type -> zapfetch.v1.BatchScrapeJobResponse
+	12, // 56: zapfetch.v1.ZapfetchService.Crawl:output_type -> zapfetch.v1.CrawlResponse
+	14, // 57: zapfetch.v1.ZapfetchService.GetCrawlJob:output_type -> zapfetch.v1.CrawlJobResponse
+	18, // 58: zapfetch.v1.ZapfetchService.Map:output_type -> zapfetch.v1.MapResponse
+	20, // 59: zapfetch.v1.ZapfetchService.Search:output_type -> zapfetch.v1.SearchResponse
+	23, // 60: zapfetch.v1.ZapfetchService.Extract:output_type -> zapfetch.v1.ExtractResponse
+	51, // [51:61] is the sub-list for method output_type
+	41, // [41:51] is the sub-list for method input_type
+	41, // [41:41] is the sub-list for extension type_name
+	41, // [41:41] is the sub-list for extension extendee
+	0,  // [0:41] is the sub-list for field type_name
 }
 
 func init() { file_zapfetch_v1_scrape_proto_init() }
@@ -1940,7 +2798,7 @@ func file_zapfetch_v1_scrape_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_zapfetch_v1_scrape_proto_rawDesc), len(file_zapfetch_v1_scrape_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   23,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

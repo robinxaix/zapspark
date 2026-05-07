@@ -194,8 +194,8 @@ func TestE2E_V0_Scrape_Success(t *testing.T) {
 	m := readJSON(t, resp)
 	assert.True(t, m["success"].(bool))
 	data := m["data"].(map[string]interface{})
-	assert.NotEmpty(t, data["html"])
-	assert.Equal(t, "http", data["engine"])
+	assert.NotEmpty(t, data["markdown"])
+	assert.NotEmpty(t, data["url"])
 }
 
 func TestE2E_V0_Scrape_MissingURL(t *testing.T) {
@@ -319,7 +319,8 @@ func TestE2E_V2_Scrape_InvalidURL_ReturnsError(t *testing.T) {
 		map[string]string{"Authorization": authHeader("zf_key")})
 	m := readJSON(t, resp)
 	assert.False(t, m["success"].(bool))
-	assert.NotNil(t, m["error"])
+	data := m["data"].(map[string]interface{})
+	assert.NotNil(t, data["error"])
 }
 
 func TestE2E_V2_ScrapeStatus_MissingJobID(t *testing.T) {
@@ -634,10 +635,10 @@ func TestE2E_Response_Scrape_HasExpectedFields(t *testing.T) {
 	m := readJSON(t, resp)
 	data := m["data"].(map[string]interface{})
 
-	// Required fields from ScrapeResult
+	// Required fields from new Firecrawl-aligned ScrapeResponse
 	assert.Contains(t, data, "url")
-	assert.Contains(t, data, "html")
-	assert.Contains(t, data, "engine")
+	assert.Contains(t, data, "markdown")
+	assert.Contains(t, data, "metadata")
 	assert.Equal(t, "https://example.com", data["url"])
 }
 
@@ -772,10 +773,10 @@ func TestE2E_VersionConsistency_AllVersionsReturnSameScrape(t *testing.T) {
 		assert.True(t, m["success"].(bool),
 			"%s/scrape should succeed", ver)
 		data := m["data"].(map[string]interface{})
-		results[ver] = data["html"].(string)
+		results[ver] = data["markdown"].(string)
 	}
 
-	// All versions must return identical HTML
+	// All versions must return identical markdown
 	assert.Equal(t, results["v0"], results["v1"], "v0 and v1 differ")
 	assert.Equal(t, results["v0"], results["v2"], "v0 and v2 differ")
 }

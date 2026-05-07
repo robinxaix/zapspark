@@ -33,11 +33,11 @@ func (h *GrpcHandler) Scrape(ctx context.Context, req *zapfetchv1.ScrapeRequest)
 		return nil, status.Error(codes.InvalidArgument, "url is required")
 	}
 
-	result, err := h.svc.Scrape(ctx, req.Url, req.Headers, int(req.TimeoutMs), req.WaitForSelector, req.RemoveSelectors)
+	resp, err := h.svc.Scrape(ctx, req)
 	if err != nil {
 		return &zapfetchv1.ScrapeResponse{Success: false, Error: &zapfetchv1.Error{Message: err.Error()}}, nil
 	}
-	return engineResultToProto(req.Url, result, req.Format), nil
+	return resp, nil
 }
 
 // ============================================================================
@@ -49,7 +49,7 @@ func (h *GrpcHandler) ScrapeAsync(ctx context.Context, req *zapfetchv1.ScrapeReq
 		return nil, status.Error(codes.InvalidArgument, "url is required")
 	}
 
-	jobID, err := h.svc.ScrapeAsync(ctx, req.Url, req.Headers, req.TimeoutMs, req.WaitForSelector, req.RemoveSelectors, zeroTeamID)
+	jobID, err := h.svc.ScrapeAsync(ctx, req, zeroTeamID)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "%v", err)
 	}
@@ -176,24 +176,51 @@ func (h *GrpcHandler) Crawl(ctx context.Context, req *zapfetchv1.CrawlRequest) (
 		return nil, status.Error(codes.InvalidArgument, "url is required")
 	}
 
-	maxPages := req.MaxPages
-	if maxPages <= 0 {
-		maxPages = 100
+	maxPages := req.Limit
+	if maxPages == 0 {
+		maxPages = req.MaxPages // fallback to deprecated field
 	}
-	maxDepth := req.MaxDepth
+	if maxPages <= 0 {
+		maxPages = 10000
+	}
+	maxDepth := req.MaxDiscoveryDepth
+	if maxDepth == 0 {
+		maxDepth = req.MaxDepth // fallback to deprecated field
+	}
 	if maxDepth <= 0 {
 		maxDepth = 2
+	}
+
+	// Extract headers from scrape_options if present
+	var headers map[string]string
+	var timeoutMs int32
+	var waitFor string
+	if req.ScrapeOptions != nil {
+		headers = req.ScrapeOptions.Headers
+		timeoutMs = req.ScrapeOptions.Timeout
+		if req.ScrapeOptions.WaitFor > 0 {
+			waitFor = fmt.Sprintf("@wait:%dms", req.ScrapeOptions.WaitFor)
+		}
+	}
+
+	includePatterns := req.IncludePaths
+	if len(includePatterns) == 0 {
+		includePatterns = req.IncludePatterns // fallback to deprecated
+	}
+	excludePatterns := req.ExcludePaths
+	if len(excludePatterns) == 0 {
+		excludePatterns = req.ExcludePatterns // fallback to deprecated
 	}
 
 	opts := CrawlOptions{
 		MaxDepth:        maxDepth,
 		MaxPages:        maxPages,
-		IncludePatterns: req.IncludePatterns,
-		ExcludePatterns: req.ExcludePatterns,
+		IncludePatterns: includePatterns,
+		ExcludePatterns: excludePatterns,
 		AllowSubdomains: req.AllowSubdomains,
-		Headers:         req.Headers,
-		TimeoutMs:       req.TimeoutMs,
-		WaitFor:         req.WaitForSelector,
+		Headers:         headers,
+		TimeoutMs:       timeoutMs,
+		WaitFor:         waitFor,
 	}
 
 	jobID, err := h.svc.Crawl(ctx, req.Url, opts, zeroTeamID)
@@ -269,7 +296,7 @@ func (h *GrpcHandler) Map(ctx context.Context, req *zapfetchv1.MapRequest) (*zap
 	if len(req.IncludePatterns) > 0 {
 		filtered := make([]string, 0, len(links))
 		for _, l := range links {
-			for _, pat := range req.IncludePatterns {
+		for _, pat := range req.IncludePatterns {
 				if strings.Contains(l, pat) {
 					filtered = append(filtered, l)
 					break
@@ -279,9 +306,14 @@ func (h *GrpcHandler) Map(ctx context.Context, req *zapfetchv1.MapRequest) (*zap
 		links = filtered
 	}
 
+	entries := make([]*zapfetchv1.MapEntry, 0, len(links))
+	for _, l := range links {
+		entries = append(entries, &zapfetchv1.MapEntry{Url: l})
+	}
+
 	return &zapfetchv1.MapResponse{
 		Url:   req.Url,
-		Links: links,
+		Links: entries,
 		Total: int32(len(links)),
 		Metadata: &zapfetchv1.Metadata{
 			Title:       fmt.Sprintf("Sitemap for %s", req.Url),
@@ -354,7 +386,7 @@ func (h *GrpcHandler) Extract(ctx context.Context, req *zapfetchv1.ExtractReques
 
 const zeroTeamID = "00000000-0000-0000-0000-000000000000"
 
-func engineResultToProto(url string, result *engine.ScrapeResult, format zapfetchv1.OutputFormat) *zapfetchv1.ScrapeResponse {
+func engineResultToProto(url string, result *engine.ScrapeResult, format zapfetchv1.FormatType) *zapfetchv1.ScrapeResponse {
 	resp := &zapfetchv1.ScrapeResponse{
 		Url:     url,
 		Success: true,
@@ -372,9 +404,9 @@ func engineResultToProto(url string, result *engine.ScrapeResult, format zapfetc
 	}
 
 	switch format {
-	case zapfetchv1.OutputFormat_OUTPUT_FORMAT_HTML:
+	case zapfetchv1.FormatType_FORMAT_TYPE_HTML:
 		resp.Html = result.HTML
-	case zapfetchv1.OutputFormat_OUTPUT_FORMAT_RAW_HTML:
+	case zapfetchv1.FormatType_FORMAT_TYPE_RAW_HTML:
 		resp.RawHtml = result.HTML
 	default:
 		resp.Markdown = result.Markdown

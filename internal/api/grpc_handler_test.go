@@ -51,8 +51,8 @@ func TestGrpcHandler_Scrape_HTMLFormat(t *testing.T) {
 	h := newTestGrpcHandler(t)
 
 	resp, err := h.Scrape(context.Background(), &zapfetchv1.ScrapeRequest{
-		Url:    "https://example.com",
-		Format: zapfetchv1.OutputFormat_OUTPUT_FORMAT_HTML,
+		Url:     "https://example.com",
+		Formats: []*zapfetchv1.Format{{Type: zapfetchv1.FormatType_FORMAT_TYPE_HTML}},
 	})
 	if err != nil {
 		t.Fatalf("Scrape failed: %v", err)
@@ -66,8 +66,8 @@ func TestGrpcHandler_Scrape_RawHTMLFormat(t *testing.T) {
 	h := newTestGrpcHandler(t)
 
 	resp, err := h.Scrape(context.Background(), &zapfetchv1.ScrapeRequest{
-		Url:    "https://example.com",
-		Format: zapfetchv1.OutputFormat_OUTPUT_FORMAT_RAW_HTML,
+		Url:     "https://example.com",
+		Formats: []*zapfetchv1.Format{{Type: zapfetchv1.FormatType_FORMAT_TYPE_RAW_HTML}},
 	})
 	if err != nil {
 		t.Fatalf("Scrape failed: %v", err)
@@ -228,8 +228,8 @@ func TestGrpcHandler_Crawl_Defaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Crawl failed: %v", err)
 	}
-	if resp.TotalPages != 100 {
-		t.Errorf("expected default total_pages=100, got %d", resp.TotalPages)
+	if resp.TotalPages != 10000 {
+		t.Errorf("expected default total_pages=10000 (Firecrawl default), got %d", resp.TotalPages)
 	}
 }
 
@@ -417,7 +417,7 @@ func TestEngineResultToProto(t *testing.T) {
 		Engine:   "http",
 	}
 
-	resp := engineResultToProto("https://example.com", result, zapfetchv1.OutputFormat_OUTPUT_FORMAT_UNSPECIFIED)
+	resp := engineResultToProto("https://example.com", result, zapfetchv1.FormatType_FORMAT_TYPE_UNSPECIFIED)
 	if !resp.Success {
 		t.Error("expected success=true")
 	}
@@ -444,7 +444,7 @@ func TestEngineResultToProto_HTMLFormat(t *testing.T) {
 		Engine: "http",
 	}
 
-	resp := engineResultToProto("https://x.com", result, zapfetchv1.OutputFormat_OUTPUT_FORMAT_HTML)
+	resp := engineResultToProto("https://x.com", result, zapfetchv1.FormatType_FORMAT_TYPE_HTML)
 	if resp.Html != "<html>content</html>" {
 		t.Error("expected HTML in response for HTML format")
 	}
@@ -456,7 +456,7 @@ func TestEngineResultToProto_RawHTMLFormat(t *testing.T) {
 		Engine: "http",
 	}
 
-	resp := engineResultToProto("https://x.com", result, zapfetchv1.OutputFormat_OUTPUT_FORMAT_RAW_HTML)
+	resp := engineResultToProto("https://x.com", result, zapfetchv1.FormatType_FORMAT_TYPE_RAW_HTML)
 	if resp.RawHtml != "<html>raw</html>" {
 		t.Error("expected raw HTML in response for RAW_HTML format")
 	}

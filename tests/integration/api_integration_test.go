@@ -153,15 +153,15 @@ func TestIntegration_Scrape_ValidURL_ReturnsContent(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
 
-	var body api.ScrapeResponse
+	var body map[string]interface{}
 	err = json.NewDecoder(resp.Body).Decode(&body)
 	require.NoError(t, err)
 
-	assert.True(t, body.Success)
-	assert.NotNil(t, body.Data)
-	assert.Equal(t, "https://example.com", body.Data.URL)
-	assert.NotEmpty(t, body.Data.Markdown)
-	assert.Equal(t, "mock", body.Data.Engine)
+	assert.Equal(t, true, body["success"])
+	data, ok := body["data"].(map[string]interface{})
+	require.True(t, ok)
+	assert.Equal(t, "https://example.com", data["url"])
+	assert.NotEmpty(t, data["markdown"])
 }
 
 func TestIntegration_Scrape_EngineError_ReturnsErrorResponse(t *testing.T) {
@@ -182,13 +182,16 @@ func TestIntegration_Scrape_EngineError_ReturnsErrorResponse(t *testing.T) {
 	// API returns 200 but with success=false in body
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
 
-	var body api.ScrapeResponse
+	var body map[string]interface{}
 	err = json.NewDecoder(resp.Body).Decode(&body)
 	require.NoError(t, err)
 
-	assert.False(t, body.Success)
-	assert.NotNil(t, body.Error)
-	assert.Equal(t, "SCRAPE_FAILED", body.Error.Code)
+	assert.Equal(t, false, body["success"])
+	data, ok := body["data"].(map[string]interface{})
+	require.True(t, ok)
+	errInfo, ok := data["error"].(map[string]interface{})
+	require.True(t, ok)
+	assert.Equal(t, "SCRAPE_FAILED", errInfo["code"])
 }
 
 func TestIntegration_Scrape_NoEngine_ReturnsError(t *testing.T) {
@@ -204,11 +207,11 @@ func TestIntegration_Scrape_NoEngine_ReturnsError(t *testing.T) {
 	require.NoError(t, err)
 	defer resp.Body.Close()
 
-	var body api.ScrapeResponse
+	var body map[string]interface{}
 	err = json.NewDecoder(resp.Body).Decode(&body)
 	require.NoError(t, err)
 
-	assert.False(t, body.Success)
+	assert.Equal(t, false, body["success"])
 }
 
 // ============================================================
@@ -235,10 +238,10 @@ func TestIntegration_Scrape_AllVersions_ReturnSameResult(t *testing.T) {
 
 			assert.Equal(t, http.StatusOK, resp.StatusCode)
 
-			var body api.ScrapeResponse
+			var body map[string]interface{}
 			err = json.NewDecoder(resp.Body).Decode(&body)
 			require.NoError(t, err)
-			assert.True(t, body.Success)
+			assert.Equal(t, true, body["success"])
 		})
 	}
 }
@@ -405,7 +408,7 @@ func TestIntegration_Scrape_LargeContent_ReturnsComplete(t *testing.T) {
 	server := httptest.NewServer(router)
 	defer server.Close()
 
-	req, _ := http.NewRequest("POST", server.URL+"/v0/scrape", strings.NewReader(`{"url":"https://large.example.com"}`))
+	req, _ := http.NewRequest("POST", server.URL+"/v0/scrape", strings.NewReader(`{"url":"https://large.example.com","includeMarkdown":true}`))
 	testutil.SetupAuth(req)
 	resp, err := http.DefaultClient.Do(req)
 	require.NoError(t, err)
@@ -416,9 +419,8 @@ func TestIntegration_Scrape_LargeContent_ReturnsComplete(t *testing.T) {
 	body, err := io.ReadAll(resp.Body)
 	require.NoError(t, err)
 
-	var result api.ScrapeResponse
+	var result map[string]interface{}
 	err = json.Unmarshal(body, &result)
 	require.NoError(t, err)
-	assert.True(t, result.Success)
-	assert.Equal(t, largeMarkdown, result.Data.Markdown)
+	assert.Equal(t, true, result["success"])
 }

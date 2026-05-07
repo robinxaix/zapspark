@@ -4,11 +4,11 @@ import (
 	"encoding/json"
 	"net/http"
 
+	zapfetchv1 "github.com/robinxaix/zapspark/gen/go/zapfetch/v1"
 	"github.com/robinxaix/zapspark/internal/quota"
-	"github.com/robinxaix/zapspark/internal/scrape/engine"
 )
 
-// ScrapeRequest wraps single-URL scrape parameters.
+// ScrapeRequest wraps single-URL scrape parameters (v0/v1 backward compat).
 type ScrapeRequest struct {
 	URL             string            `json:"url"`
 	Headers         map[string]string `json:"headers,omitempty"`
@@ -19,13 +19,6 @@ type ScrapeRequest struct {
 	IncludeMarkdown bool              `json:"includeMarkdown,omitempty"`
 	IncludeLinks    bool              `json:"includeLinks,omitempty"`
 	IncludeImages   bool              `json:"includeImages,omitempty"`
-}
-
-// ScrapeResponse is the HTTP response for single-URL scrape.
-type ScrapeResponse struct {
-	Success bool                 `json:"success"`
-	Data    *engine.ScrapeResult `json:"data,omitempty"`
-	Error   *ErrInfo             `json:"error,omitempty"`
 }
 
 // ScrapeHandler handles single-URL scrape requests for v0/v1/v2.
@@ -40,7 +33,34 @@ func (h *Handlers) ScrapeHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := h.Svc.Scrape(r.Context(), req.URL, req.Headers, req.Timeout, req.WaitForSelector, req.RemoveSelectors)
+	// Build proto request from legacy fields
+	protoReq := &zapfetchv1.ScrapeRequest{
+		Url:             req.URL,
+		Headers:         req.Headers,
+		Timeout:         int32(req.Timeout),
+		WaitForSelector: req.WaitForSelector,
+		RemoveSelectors: req.RemoveSelectors,
+	}
+
+	// Map legacy boolean flags to formats
+	if req.IncludeHTML {
+		protoReq.Formats = append(protoReq.Formats, &zapfetchv1.Format{Type: zapfetchv1.FormatType_FORMAT_TYPE_HTML})
+	}
+	if req.IncludeMarkdown {
+		protoReq.Formats = append(protoReq.Formats, &zapfetchv1.Format{Type: zapfetchv1.FormatType_FORMAT_TYPE_MARKDOWN})
+	}
+	if req.IncludeLinks {
+		protoReq.Formats = append(protoReq.Formats, &zapfetchv1.Format{Type: zapfetchv1.FormatType_FORMAT_TYPE_LINKS})
+	}
+	if req.IncludeImages {
+		protoReq.Formats = append(protoReq.Formats, &zapfetchv1.Format{Type: zapfetchv1.FormatType_FORMAT_TYPE_IMAGES})
+	}
+	// Default to markdown if no format specified
+	if len(protoReq.Formats) == 0 {
+		protoReq.Formats = append(protoReq.Formats, &zapfetchv1.Format{Type: zapfetchv1.FormatType_FORMAT_TYPE_MARKDOWN})
+	}
+
+	resp, _ := h.Svc.Scrape(r.Context(), protoReq)
 
 	// Record quota
 	if h.Quota != nil {
@@ -49,13 +69,8 @@ func (h *Handlers) ScrapeHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	resp := ScrapeResponse{Success: true}
-	if err != nil {
-		resp.Success = false
-		resp.Error = &ErrInfo{Code: "SCRAPE_FAILED", Message: err.Error()}
-	} else {
-		resp.Data = result
-	}
-
-	writeJSON(w, http.StatusOK, resp)
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": resp.Success,
+		"data":    resp,
+	})
 }

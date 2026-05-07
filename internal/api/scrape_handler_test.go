@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	zapfetchv1 "github.com/robinxaix/zapspark/gen/go/zapfetch/v1"
 	"github.com/robinxaix/zapspark/internal/scrape/engine"
 )
 
@@ -24,21 +25,25 @@ func TestScrapeHandler_Success(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
 
-	var resp ScrapeResponse
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+	var wrapper map[string]interface{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &wrapper); err != nil {
 		t.Fatalf("failed to unmarshal response: %v", err)
 	}
-	if !resp.Success {
+	if success, _ := wrapper["success"].(bool); !success {
 		t.Error("expected success=true")
 	}
-	if resp.Data == nil {
+	dataRaw, ok := wrapper["data"]
+	if !ok {
 		t.Fatal("expected non-nil data")
 	}
-	if resp.Data.URL == "" {
-		t.Error("expected URL in data")
+	data, _ := json.Marshal(dataRaw)
+	var respData map[string]interface{}
+	json.Unmarshal(data, &respData)
+	if url, _ := respData["url"].(string); url == "" {
+		t.Error("expected url in data")
 	}
-	if resp.Data.Markdown == "" {
-		t.Error("expected Markdown in data")
+	if md, _ := respData["markdown"].(string); md == "" {
+		t.Error("expected markdown in data")
 	}
 }
 
@@ -83,11 +88,11 @@ func TestScrapeHandler_InvalidURL(t *testing.T) {
 		t.Fatalf("expected 200, got %d", rec.Code)
 	}
 
-	var resp ScrapeResponse
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+	var wrapper map[string]interface{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &wrapper); err != nil {
 		t.Fatalf("failed to unmarshal: %v", err)
 	}
-	if resp.Success {
+	if success, _ := wrapper["success"].(bool); success {
 		t.Error("expected success=false for invalid URL")
 	}
 }
@@ -127,41 +132,39 @@ func newTestHandlers(t *testing.T) *Handlers {
 	return NewHandlers(reg, nil, nil, nil, nil, svc)
 }
 
-func TestScrapeResponse_JSON(t *testing.T) {
-	// Verify ScrapeResponse serializes correctly
-	resp := ScrapeResponse{
-		Success: true,
-		Data: &engine.ScrapeResult{
-			URL:      "https://x.com",
-			Markdown: "# Test",
-			Engine:   "http",
-		},
+func TestScrapeHandler_JSONResponse_RoundTrip(t *testing.T) {
+	// Verify v0/v1 handler returns correct JSON structure
+	resp := &zapfetchv1.ScrapeResponse{
+		Url:      "https://x.com",
+		Markdown: "# Test",
+		Success:  true,
+		Cost:     &zapfetchv1.Cost{Credits: 1, Engine: "http"},
 	}
 	data, err := json.Marshal(resp)
 	if err != nil {
 		t.Fatalf("marshal failed: %v", err)
 	}
 
-	var parsed ScrapeResponse
+	var parsed zapfetchv1.ScrapeResponse
 	if err := json.Unmarshal(data, &parsed); err != nil {
 		t.Fatalf("unmarshal failed: %v", err)
 	}
-	if !parsed.Success || parsed.Data.Markdown != "# Test" {
+	if !parsed.Success || parsed.Markdown != "# Test" {
 		t.Error("round-trip mismatch")
 	}
 }
 
-func TestScrapeResponse_Error(t *testing.T) {
-	resp := ScrapeResponse{
+func TestScrapeHandler_Error_JSON(t *testing.T) {
+	resp := &zapfetchv1.ScrapeResponse{
 		Success: false,
-		Error:   &ErrInfo{Code: "FAIL", Message: "something went wrong"},
+		Error:   &zapfetchv1.Error{Code: "FAIL", Message: "something went wrong"},
 	}
 	data, err := json.Marshal(resp)
 	if err != nil {
 		t.Fatalf("marshal failed: %v", err)
 	}
 
-	var parsed ScrapeResponse
+	var parsed zapfetchv1.ScrapeResponse
 	if err := json.Unmarshal(data, &parsed); err != nil {
 		t.Fatalf("unmarshal failed: %v", err)
 	}

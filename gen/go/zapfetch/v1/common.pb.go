@@ -80,7 +80,7 @@ func (JobState) EnumDescriptor() ([]byte, []int) {
 	return file_zapfetch_v1_common_proto_rawDescGZIP(), []int{0}
 }
 
-// Output format enum
+// Output format enum (DEPRECATED — use FormatType in Format message instead)
 type OutputFormat int32
 
 const (
@@ -137,6 +137,228 @@ func (x OutputFormat) Number() protoreflect.EnumNumber {
 // Deprecated: Use OutputFormat.Descriptor instead.
 func (OutputFormat) EnumDescriptor() ([]byte, []int) {
 	return file_zapfetch_v1_common_proto_rawDescGZIP(), []int{1}
+}
+
+// ProxyMode selects which proxy tier to use.
+type ProxyMode int32
+
+const (
+	ProxyMode_PROXY_MODE_UNSPECIFIED ProxyMode = 0
+	// Basic proxy for simple sites
+	ProxyMode_PROXY_MODE_BASIC ProxyMode = 1
+	// Enhanced proxy for sites with advanced anti-bot (costs up to 5 credits)
+	ProxyMode_PROXY_MODE_ENHANCED ProxyMode = 2
+	// Auto: retry with enhanced proxy on failure (Firecrawl default)
+	ProxyMode_PROXY_MODE_AUTO ProxyMode = 3
+)
+
+// Enum value maps for ProxyMode.
+var (
+	ProxyMode_name = map[int32]string{
+		0: "PROXY_MODE_UNSPECIFIED",
+		1: "PROXY_MODE_BASIC",
+		2: "PROXY_MODE_ENHANCED",
+		3: "PROXY_MODE_AUTO",
+	}
+	ProxyMode_value = map[string]int32{
+		"PROXY_MODE_UNSPECIFIED": 0,
+		"PROXY_MODE_BASIC":       1,
+		"PROXY_MODE_ENHANCED":    2,
+		"PROXY_MODE_AUTO":        3,
+	}
+)
+
+func (x ProxyMode) Enum() *ProxyMode {
+	p := new(ProxyMode)
+	*p = x
+	return p
+}
+
+func (x ProxyMode) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ProxyMode) Descriptor() protoreflect.EnumDescriptor {
+	return file_zapfetch_v1_common_proto_enumTypes[2].Descriptor()
+}
+
+func (ProxyMode) Type() protoreflect.EnumType {
+	return &file_zapfetch_v1_common_proto_enumTypes[2]
+}
+
+func (x ProxyMode) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ProxyMode.Descriptor instead.
+func (ProxyMode) EnumDescriptor() ([]byte, []int) {
+	return file_zapfetch_v1_common_proto_rawDescGZIP(), []int{2}
+}
+
+// FormatType enum for the firecrawl-aligned formats field
+type FormatType int32
+
+const (
+	FormatType_FORMAT_TYPE_UNSPECIFIED FormatType = 0
+	FormatType_FORMAT_TYPE_MARKDOWN    FormatType = 1
+	FormatType_FORMAT_TYPE_HTML        FormatType = 2
+	FormatType_FORMAT_TYPE_RAW_HTML    FormatType = 3
+	FormatType_FORMAT_TYPE_SCREENSHOT  FormatType = 4
+	FormatType_FORMAT_TYPE_LINKS       FormatType = 5
+	FormatType_FORMAT_TYPE_IMAGES      FormatType = 6
+	FormatType_FORMAT_TYPE_SUMMARY     FormatType = 7
+	FormatType_FORMAT_TYPE_TEXT        FormatType = 8
+)
+
+// Enum value maps for FormatType.
+var (
+	FormatType_name = map[int32]string{
+		0: "FORMAT_TYPE_UNSPECIFIED",
+		1: "FORMAT_TYPE_MARKDOWN",
+		2: "FORMAT_TYPE_HTML",
+		3: "FORMAT_TYPE_RAW_HTML",
+		4: "FORMAT_TYPE_SCREENSHOT",
+		5: "FORMAT_TYPE_LINKS",
+		6: "FORMAT_TYPE_IMAGES",
+		7: "FORMAT_TYPE_SUMMARY",
+		8: "FORMAT_TYPE_TEXT",
+	}
+	FormatType_value = map[string]int32{
+		"FORMAT_TYPE_UNSPECIFIED": 0,
+		"FORMAT_TYPE_MARKDOWN":    1,
+		"FORMAT_TYPE_HTML":        2,
+		"FORMAT_TYPE_RAW_HTML":    3,
+		"FORMAT_TYPE_SCREENSHOT":  4,
+		"FORMAT_TYPE_LINKS":       5,
+		"FORMAT_TYPE_IMAGES":      6,
+		"FORMAT_TYPE_SUMMARY":     7,
+		"FORMAT_TYPE_TEXT":        8,
+	}
+)
+
+func (x FormatType) Enum() *FormatType {
+	p := new(FormatType)
+	*p = x
+	return p
+}
+
+func (x FormatType) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (FormatType) Descriptor() protoreflect.EnumDescriptor {
+	return file_zapfetch_v1_common_proto_enumTypes[3].Descriptor()
+}
+
+func (FormatType) Type() protoreflect.EnumType {
+	return &file_zapfetch_v1_common_proto_enumTypes[3]
+}
+
+func (x FormatType) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use FormatType.Descriptor instead.
+func (FormatType) EnumDescriptor() ([]byte, []int) {
+	return file_zapfetch_v1_common_proto_rawDescGZIP(), []int{3}
+}
+
+type ParserType int32
+
+const (
+	ParserType_PARSER_TYPE_UNSPECIFIED ParserType = 0
+	ParserType_PARSER_TYPE_PDF         ParserType = 1
+)
+
+// Enum value maps for ParserType.
+var (
+	ParserType_name = map[int32]string{
+		0: "PARSER_TYPE_UNSPECIFIED",
+		1: "PARSER_TYPE_PDF",
+	}
+	ParserType_value = map[string]int32{
+		"PARSER_TYPE_UNSPECIFIED": 0,
+		"PARSER_TYPE_PDF":         1,
+	}
+)
+
+func (x ParserType) Enum() *ParserType {
+	p := new(ParserType)
+	*p = x
+	return p
+}
+
+func (x ParserType) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ParserType) Descriptor() protoreflect.EnumDescriptor {
+	return file_zapfetch_v1_common_proto_enumTypes[4].Descriptor()
+}
+
+func (ParserType) Type() protoreflect.EnumType {
+	return &file_zapfetch_v1_common_proto_enumTypes[4]
+}
+
+func (x ParserType) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ParserType.Descriptor instead.
+func (ParserType) EnumDescriptor() ([]byte, []int) {
+	return file_zapfetch_v1_common_proto_rawDescGZIP(), []int{4}
+}
+
+type ParserMode int32
+
+const (
+	ParserMode_PARSER_MODE_UNSPECIFIED ParserMode = 0
+	ParserMode_PARSER_MODE_FAST        ParserMode = 1 // text-based extraction only
+	ParserMode_PARSER_MODE_AUTO        ParserMode = 2 // fast first, fall back to OCR
+	ParserMode_PARSER_MODE_OCR         ParserMode = 3 // OCR every page
+)
+
+// Enum value maps for ParserMode.
+var (
+	ParserMode_name = map[int32]string{
+		0: "PARSER_MODE_UNSPECIFIED",
+		1: "PARSER_MODE_FAST",
+		2: "PARSER_MODE_AUTO",
+		3: "PARSER_MODE_OCR",
+	}
+	ParserMode_value = map[string]int32{
+		"PARSER_MODE_UNSPECIFIED": 0,
+		"PARSER_MODE_FAST":        1,
+		"PARSER_MODE_AUTO":        2,
+		"PARSER_MODE_OCR":         3,
+	}
+)
+
+func (x ParserMode) Enum() *ParserMode {
+	p := new(ParserMode)
+	*p = x
+	return p
+}
+
+func (x ParserMode) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ParserMode) Descriptor() protoreflect.EnumDescriptor {
+	return file_zapfetch_v1_common_proto_enumTypes[5].Descriptor()
+}
+
+func (ParserMode) Type() protoreflect.EnumType {
+	return &file_zapfetch_v1_common_proto_enumTypes[5]
+}
+
+func (x ParserMode) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ParserMode.Descriptor instead.
+func (ParserMode) EnumDescriptor() ([]byte, []int) {
+	return file_zapfetch_v1_common_proto_rawDescGZIP(), []int{5}
 }
 
 // Metadata about a scraped page
@@ -484,7 +706,7 @@ func (x *Error) GetDetails() map[string]string {
 	return nil
 }
 
-// Proxy configuration
+// Proxy configuration (DEPRECATED — use ProxyMode enum instead)
 type ProxyConfig struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
@@ -545,6 +767,1132 @@ func (x *ProxyConfig) GetPassword() string {
 	return ""
 }
 
+// Location settings for geo-targeted requests
+type Location struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// ISO 3166-1 alpha-2 country code (e.g. "US", "AU", "JP")
+	Country string `protobuf:"bytes,1,opt,name=country,proto3" json:"country,omitempty"`
+	// Preferred languages in order of priority (e.g. ["en-US", "en"])
+	Languages     []string `protobuf:"bytes,2,rep,name=languages,proto3" json:"languages,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Location) Reset() {
+	*x = Location{}
+	mi := &file_zapfetch_v1_common_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Location) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Location) ProtoMessage() {}
+
+func (x *Location) ProtoReflect() protoreflect.Message {
+	mi := &file_zapfetch_v1_common_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Location.ProtoReflect.Descriptor instead.
+func (*Location) Descriptor() ([]byte, []int) {
+	return file_zapfetch_v1_common_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *Location) GetCountry() string {
+	if x != nil {
+		return x.Country
+	}
+	return ""
+}
+
+func (x *Location) GetLanguages() []string {
+	if x != nil {
+		return x.Languages
+	}
+	return nil
+}
+
+// Screenshot options for screenshot format
+type ScreenshotOptions struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	FullPage      bool                   `protobuf:"varint,1,opt,name=full_page,json=fullPage,proto3" json:"full_page,omitempty"`
+	Quality       int32                  `protobuf:"varint,2,opt,name=quality,proto3" json:"quality,omitempty"` // 1-100
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ScreenshotOptions) Reset() {
+	*x = ScreenshotOptions{}
+	mi := &file_zapfetch_v1_common_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ScreenshotOptions) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ScreenshotOptions) ProtoMessage() {}
+
+func (x *ScreenshotOptions) ProtoReflect() protoreflect.Message {
+	mi := &file_zapfetch_v1_common_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ScreenshotOptions.ProtoReflect.Descriptor instead.
+func (*ScreenshotOptions) Descriptor() ([]byte, []int) {
+	return file_zapfetch_v1_common_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ScreenshotOptions) GetFullPage() bool {
+	if x != nil {
+		return x.FullPage
+	}
+	return false
+}
+
+func (x *ScreenshotOptions) GetQuality() int32 {
+	if x != nil {
+		return x.Quality
+	}
+	return 0
+}
+
+// Summary options for summary format
+type SummaryOptions struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Model         string                 `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"` // "fast" or "accurate"
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SummaryOptions) Reset() {
+	*x = SummaryOptions{}
+	mi := &file_zapfetch_v1_common_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SummaryOptions) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SummaryOptions) ProtoMessage() {}
+
+func (x *SummaryOptions) ProtoReflect() protoreflect.Message {
+	mi := &file_zapfetch_v1_common_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SummaryOptions.ProtoReflect.Descriptor instead.
+func (*SummaryOptions) Descriptor() ([]byte, []int) {
+	return file_zapfetch_v1_common_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *SummaryOptions) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+// Format specifies a desired output format (can be simple type or typed with options).
+type Format struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Type          FormatType             `protobuf:"varint,1,opt,name=type,proto3,enum=zapfetch.v1.FormatType" json:"type,omitempty"`
+	Screenshot    *ScreenshotOptions     `protobuf:"bytes,2,opt,name=screenshot,proto3" json:"screenshot,omitempty"`
+	Summary       *SummaryOptions        `protobuf:"bytes,3,opt,name=summary,proto3" json:"summary,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Format) Reset() {
+	*x = Format{}
+	mi := &file_zapfetch_v1_common_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Format) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Format) ProtoMessage() {}
+
+func (x *Format) ProtoReflect() protoreflect.Message {
+	mi := &file_zapfetch_v1_common_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Format.ProtoReflect.Descriptor instead.
+func (*Format) Descriptor() ([]byte, []int) {
+	return file_zapfetch_v1_common_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *Format) GetType() FormatType {
+	if x != nil {
+		return x.Type
+	}
+	return FormatType_FORMAT_TYPE_UNSPECIFIED
+}
+
+func (x *Format) GetScreenshot() *ScreenshotOptions {
+	if x != nil {
+		return x.Screenshot
+	}
+	return nil
+}
+
+func (x *Format) GetSummary() *SummaryOptions {
+	if x != nil {
+		return x.Summary
+	}
+	return nil
+}
+
+// Parser configuration for file processing (PDF, etc.)
+type Parser struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Type          ParserType             `protobuf:"varint,1,opt,name=type,proto3,enum=zapfetch.v1.ParserType" json:"type,omitempty"`
+	Mode          ParserMode             `protobuf:"varint,2,opt,name=mode,proto3,enum=zapfetch.v1.ParserMode" json:"mode,omitempty"` // fast/auto/ocr for PDF
+	MaxPages      int32                  `protobuf:"varint,3,opt,name=max_pages,json=maxPages,proto3" json:"max_pages,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Parser) Reset() {
+	*x = Parser{}
+	mi := &file_zapfetch_v1_common_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Parser) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Parser) ProtoMessage() {}
+
+func (x *Parser) ProtoReflect() protoreflect.Message {
+	mi := &file_zapfetch_v1_common_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Parser.ProtoReflect.Descriptor instead.
+func (*Parser) Descriptor() ([]byte, []int) {
+	return file_zapfetch_v1_common_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *Parser) GetType() ParserType {
+	if x != nil {
+		return x.Type
+	}
+	return ParserType_PARSER_TYPE_UNSPECIFIED
+}
+
+func (x *Parser) GetMode() ParserMode {
+	if x != nil {
+		return x.Mode
+	}
+	return ParserMode_PARSER_MODE_UNSPECIFIED
+}
+
+func (x *Parser) GetMaxPages() int32 {
+	if x != nil {
+		return x.MaxPages
+	}
+	return 0
+}
+
+// A single browser action to perform before grabbing content.
+type Action struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Action:
+	//
+	//	*Action_Wait
+	//	*Action_Screenshot
+	//	*Action_Click
+	//	*Action_Write
+	//	*Action_Press
+	//	*Action_Scroll
+	//	*Action_Scrape
+	//	*Action_ExecuteJavascript
+	//	*Action_Pdf
+	Action        isAction_Action `protobuf_oneof:"action"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Action) Reset() {
+	*x = Action{}
+	mi := &file_zapfetch_v1_common_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Action) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Action) ProtoMessage() {}
+
+func (x *Action) ProtoReflect() protoreflect.Message {
+	mi := &file_zapfetch_v1_common_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Action.ProtoReflect.Descriptor instead.
+func (*Action) Descriptor() ([]byte, []int) {
+	return file_zapfetch_v1_common_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *Action) GetAction() isAction_Action {
+	if x != nil {
+		return x.Action
+	}
+	return nil
+}
+
+func (x *Action) GetWait() *ActionWait {
+	if x != nil {
+		if x, ok := x.Action.(*Action_Wait); ok {
+			return x.Wait
+		}
+	}
+	return nil
+}
+
+func (x *Action) GetScreenshot() *ActionScreenshot {
+	if x != nil {
+		if x, ok := x.Action.(*Action_Screenshot); ok {
+			return x.Screenshot
+		}
+	}
+	return nil
+}
+
+func (x *Action) GetClick() *ActionClick {
+	if x != nil {
+		if x, ok := x.Action.(*Action_Click); ok {
+			return x.Click
+		}
+	}
+	return nil
+}
+
+func (x *Action) GetWrite() *ActionWrite {
+	if x != nil {
+		if x, ok := x.Action.(*Action_Write); ok {
+			return x.Write
+		}
+	}
+	return nil
+}
+
+func (x *Action) GetPress() *ActionPress {
+	if x != nil {
+		if x, ok := x.Action.(*Action_Press); ok {
+			return x.Press
+		}
+	}
+	return nil
+}
+
+func (x *Action) GetScroll() *ActionScroll {
+	if x != nil {
+		if x, ok := x.Action.(*Action_Scroll); ok {
+			return x.Scroll
+		}
+	}
+	return nil
+}
+
+func (x *Action) GetScrape() *ActionScrape {
+	if x != nil {
+		if x, ok := x.Action.(*Action_Scrape); ok {
+			return x.Scrape
+		}
+	}
+	return nil
+}
+
+func (x *Action) GetExecuteJavascript() *ActionExecuteJavascript {
+	if x != nil {
+		if x, ok := x.Action.(*Action_ExecuteJavascript); ok {
+			return x.ExecuteJavascript
+		}
+	}
+	return nil
+}
+
+func (x *Action) GetPdf() *ActionPdf {
+	if x != nil {
+		if x, ok := x.Action.(*Action_Pdf); ok {
+			return x.Pdf
+		}
+	}
+	return nil
+}
+
+type isAction_Action interface {
+	isAction_Action()
+}
+
+type Action_Wait struct {
+	Wait *ActionWait `protobuf:"bytes,1,opt,name=wait,proto3,oneof"`
+}
+
+type Action_Screenshot struct {
+	Screenshot *ActionScreenshot `protobuf:"bytes,2,opt,name=screenshot,proto3,oneof"`
+}
+
+type Action_Click struct {
+	Click *ActionClick `protobuf:"bytes,3,opt,name=click,proto3,oneof"`
+}
+
+type Action_Write struct {
+	Write *ActionWrite `protobuf:"bytes,4,opt,name=write,proto3,oneof"`
+}
+
+type Action_Press struct {
+	Press *ActionPress `protobuf:"bytes,5,opt,name=press,proto3,oneof"`
+}
+
+type Action_Scroll struct {
+	Scroll *ActionScroll `protobuf:"bytes,6,opt,name=scroll,proto3,oneof"`
+}
+
+type Action_Scrape struct {
+	Scrape *ActionScrape `protobuf:"bytes,7,opt,name=scrape,proto3,oneof"`
+}
+
+type Action_ExecuteJavascript struct {
+	ExecuteJavascript *ActionExecuteJavascript `protobuf:"bytes,8,opt,name=execute_javascript,json=executeJavascript,proto3,oneof"`
+}
+
+type Action_Pdf struct {
+	Pdf *ActionPdf `protobuf:"bytes,9,opt,name=pdf,proto3,oneof"`
+}
+
+func (*Action_Wait) isAction_Action() {}
+
+func (*Action_Screenshot) isAction_Action() {}
+
+func (*Action_Click) isAction_Action() {}
+
+func (*Action_Write) isAction_Action() {}
+
+func (*Action_Press) isAction_Action() {}
+
+func (*Action_Scroll) isAction_Action() {}
+
+func (*Action_Scrape) isAction_Action() {}
+
+func (*Action_ExecuteJavascript) isAction_Action() {}
+
+func (*Action_Pdf) isAction_Action() {}
+
+type ActionWait struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to WaitType:
+	//
+	//	*ActionWait_Milliseconds
+	//	*ActionWait_Selector
+	WaitType      isActionWait_WaitType `protobuf_oneof:"wait_type"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ActionWait) Reset() {
+	*x = ActionWait{}
+	mi := &file_zapfetch_v1_common_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ActionWait) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ActionWait) ProtoMessage() {}
+
+func (x *ActionWait) ProtoReflect() protoreflect.Message {
+	mi := &file_zapfetch_v1_common_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ActionWait.ProtoReflect.Descriptor instead.
+func (*ActionWait) Descriptor() ([]byte, []int) {
+	return file_zapfetch_v1_common_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ActionWait) GetWaitType() isActionWait_WaitType {
+	if x != nil {
+		return x.WaitType
+	}
+	return nil
+}
+
+func (x *ActionWait) GetMilliseconds() int32 {
+	if x != nil {
+		if x, ok := x.WaitType.(*ActionWait_Milliseconds); ok {
+			return x.Milliseconds
+		}
+	}
+	return 0
+}
+
+func (x *ActionWait) GetSelector() string {
+	if x != nil {
+		if x, ok := x.WaitType.(*ActionWait_Selector); ok {
+			return x.Selector
+		}
+	}
+	return ""
+}
+
+type isActionWait_WaitType interface {
+	isActionWait_WaitType()
+}
+
+type ActionWait_Milliseconds struct {
+	Milliseconds int32 `protobuf:"varint,1,opt,name=milliseconds,proto3,oneof"` // Wait for duration
+}
+
+type ActionWait_Selector struct {
+	Selector string `protobuf:"bytes,2,opt,name=selector,proto3,oneof"` // Wait for element
+}
+
+func (*ActionWait_Milliseconds) isActionWait_WaitType() {}
+
+func (*ActionWait_Selector) isActionWait_WaitType() {}
+
+type ActionScreenshot struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	FullPage      bool                   `protobuf:"varint,1,opt,name=full_page,json=fullPage,proto3" json:"full_page,omitempty"`
+	Quality       int32                  `protobuf:"varint,2,opt,name=quality,proto3" json:"quality,omitempty"` // 1-100
+	Viewport      *ActionViewport        `protobuf:"bytes,3,opt,name=viewport,proto3" json:"viewport,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ActionScreenshot) Reset() {
+	*x = ActionScreenshot{}
+	mi := &file_zapfetch_v1_common_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ActionScreenshot) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ActionScreenshot) ProtoMessage() {}
+
+func (x *ActionScreenshot) ProtoReflect() protoreflect.Message {
+	mi := &file_zapfetch_v1_common_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ActionScreenshot.ProtoReflect.Descriptor instead.
+func (*ActionScreenshot) Descriptor() ([]byte, []int) {
+	return file_zapfetch_v1_common_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ActionScreenshot) GetFullPage() bool {
+	if x != nil {
+		return x.FullPage
+	}
+	return false
+}
+
+func (x *ActionScreenshot) GetQuality() int32 {
+	if x != nil {
+		return x.Quality
+	}
+	return 0
+}
+
+func (x *ActionScreenshot) GetViewport() *ActionViewport {
+	if x != nil {
+		return x.Viewport
+	}
+	return nil
+}
+
+type ActionViewport struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Width         int32                  `protobuf:"varint,1,opt,name=width,proto3" json:"width,omitempty"`
+	Height        int32                  `protobuf:"varint,2,opt,name=height,proto3" json:"height,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ActionViewport) Reset() {
+	*x = ActionViewport{}
+	mi := &file_zapfetch_v1_common_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ActionViewport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ActionViewport) ProtoMessage() {}
+
+func (x *ActionViewport) ProtoReflect() protoreflect.Message {
+	mi := &file_zapfetch_v1_common_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ActionViewport.ProtoReflect.Descriptor instead.
+func (*ActionViewport) Descriptor() ([]byte, []int) {
+	return file_zapfetch_v1_common_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ActionViewport) GetWidth() int32 {
+	if x != nil {
+		return x.Width
+	}
+	return 0
+}
+
+func (x *ActionViewport) GetHeight() int32 {
+	if x != nil {
+		return x.Height
+	}
+	return 0
+}
+
+type ActionClick struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Selector      string                 `protobuf:"bytes,1,opt,name=selector,proto3" json:"selector,omitempty"`
+	All           bool                   `protobuf:"varint,2,opt,name=all,proto3" json:"all,omitempty"` // Click all matching elements
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ActionClick) Reset() {
+	*x = ActionClick{}
+	mi := &file_zapfetch_v1_common_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ActionClick) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ActionClick) ProtoMessage() {}
+
+func (x *ActionClick) ProtoReflect() protoreflect.Message {
+	mi := &file_zapfetch_v1_common_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ActionClick.ProtoReflect.Descriptor instead.
+func (*ActionClick) Descriptor() ([]byte, []int) {
+	return file_zapfetch_v1_common_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ActionClick) GetSelector() string {
+	if x != nil {
+		return x.Selector
+	}
+	return ""
+}
+
+func (x *ActionClick) GetAll() bool {
+	if x != nil {
+		return x.All
+	}
+	return false
+}
+
+type ActionWrite struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Text          string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ActionWrite) Reset() {
+	*x = ActionWrite{}
+	mi := &file_zapfetch_v1_common_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ActionWrite) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ActionWrite) ProtoMessage() {}
+
+func (x *ActionWrite) ProtoReflect() protoreflect.Message {
+	mi := &file_zapfetch_v1_common_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ActionWrite.ProtoReflect.Descriptor instead.
+func (*ActionWrite) Descriptor() ([]byte, []int) {
+	return file_zapfetch_v1_common_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ActionWrite) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+type ActionPress struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"` // e.g. "Enter", "Escape"
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ActionPress) Reset() {
+	*x = ActionPress{}
+	mi := &file_zapfetch_v1_common_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ActionPress) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ActionPress) ProtoMessage() {}
+
+func (x *ActionPress) ProtoReflect() protoreflect.Message {
+	mi := &file_zapfetch_v1_common_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ActionPress.ProtoReflect.Descriptor instead.
+func (*ActionPress) Descriptor() ([]byte, []int) {
+	return file_zapfetch_v1_common_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *ActionPress) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+type ActionScroll struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Direction     string                 `protobuf:"bytes,1,opt,name=direction,proto3" json:"direction,omitempty"` // "up" or "down" (default "down")
+	Selector      string                 `protobuf:"bytes,2,opt,name=selector,proto3" json:"selector,omitempty"`   // Optional: CSS selector for scoped scroll
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ActionScroll) Reset() {
+	*x = ActionScroll{}
+	mi := &file_zapfetch_v1_common_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ActionScroll) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ActionScroll) ProtoMessage() {}
+
+func (x *ActionScroll) ProtoReflect() protoreflect.Message {
+	mi := &file_zapfetch_v1_common_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ActionScroll.ProtoReflect.Descriptor instead.
+func (*ActionScroll) Descriptor() ([]byte, []int) {
+	return file_zapfetch_v1_common_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *ActionScroll) GetDirection() string {
+	if x != nil {
+		return x.Direction
+	}
+	return ""
+}
+
+func (x *ActionScroll) GetSelector() string {
+	if x != nil {
+		return x.Selector
+	}
+	return ""
+}
+
+type ActionScrape struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ActionScrape) Reset() {
+	*x = ActionScrape{}
+	mi := &file_zapfetch_v1_common_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ActionScrape) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ActionScrape) ProtoMessage() {}
+
+func (x *ActionScrape) ProtoReflect() protoreflect.Message {
+	mi := &file_zapfetch_v1_common_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ActionScrape.ProtoReflect.Descriptor instead.
+func (*ActionScrape) Descriptor() ([]byte, []int) {
+	return file_zapfetch_v1_common_proto_rawDescGZIP(), []int{19}
+}
+
+type ActionExecuteJavascript struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Script        string                 `protobuf:"bytes,1,opt,name=script,proto3" json:"script,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ActionExecuteJavascript) Reset() {
+	*x = ActionExecuteJavascript{}
+	mi := &file_zapfetch_v1_common_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ActionExecuteJavascript) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ActionExecuteJavascript) ProtoMessage() {}
+
+func (x *ActionExecuteJavascript) ProtoReflect() protoreflect.Message {
+	mi := &file_zapfetch_v1_common_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ActionExecuteJavascript.ProtoReflect.Descriptor instead.
+func (*ActionExecuteJavascript) Descriptor() ([]byte, []int) {
+	return file_zapfetch_v1_common_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ActionExecuteJavascript) GetScript() string {
+	if x != nil {
+		return x.Script
+	}
+	return ""
+}
+
+type ActionPdf struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PageFormat    string                 `protobuf:"bytes,1,opt,name=page_format,json=pageFormat,proto3" json:"page_format,omitempty"` // A0-A6, Letter, Legal, etc.
+	Landscape     bool                   `protobuf:"varint,2,opt,name=landscape,proto3" json:"landscape,omitempty"`
+	Scale         float64                `protobuf:"fixed64,3,opt,name=scale,proto3" json:"scale,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ActionPdf) Reset() {
+	*x = ActionPdf{}
+	mi := &file_zapfetch_v1_common_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ActionPdf) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ActionPdf) ProtoMessage() {}
+
+func (x *ActionPdf) ProtoReflect() protoreflect.Message {
+	mi := &file_zapfetch_v1_common_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ActionPdf.ProtoReflect.Descriptor instead.
+func (*ActionPdf) Descriptor() ([]byte, []int) {
+	return file_zapfetch_v1_common_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ActionPdf) GetPageFormat() string {
+	if x != nil {
+		return x.PageFormat
+	}
+	return ""
+}
+
+func (x *ActionPdf) GetLandscape() bool {
+	if x != nil {
+		return x.Landscape
+	}
+	return false
+}
+
+func (x *ActionPdf) GetScale() float64 {
+	if x != nil {
+		return x.Scale
+	}
+	return 0
+}
+
+// ActionsResult holds output from browser actions (screenshots, pdfs, etc.)
+type ActionsResult struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Screenshots   []string               `protobuf:"bytes,1,rep,name=screenshots,proto3" json:"screenshots,omitempty"` // Base64-encoded screenshot images
+	Pdfs          []string               `protobuf:"bytes,2,rep,name=pdfs,proto3" json:"pdfs,omitempty"`               // Base64-encoded PDF data
+	Scrapes       []string               `protobuf:"bytes,3,rep,name=scrapes,proto3" json:"scrapes,omitempty"`         // URLs scraped during actions
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ActionsResult) Reset() {
+	*x = ActionsResult{}
+	mi := &file_zapfetch_v1_common_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ActionsResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ActionsResult) ProtoMessage() {}
+
+func (x *ActionsResult) ProtoReflect() protoreflect.Message {
+	mi := &file_zapfetch_v1_common_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ActionsResult.ProtoReflect.Descriptor instead.
+func (*ActionsResult) Descriptor() ([]byte, []int) {
+	return file_zapfetch_v1_common_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ActionsResult) GetScreenshots() []string {
+	if x != nil {
+		return x.Screenshots
+	}
+	return nil
+}
+
+func (x *ActionsResult) GetPdfs() []string {
+	if x != nil {
+		return x.Pdfs
+	}
+	return nil
+}
+
+func (x *ActionsResult) GetScrapes() []string {
+	if x != nil {
+		return x.Scrapes
+	}
+	return nil
+}
+
+// Webhook specification for async job notifications
+type Webhook struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	Headers       map[string]string      `protobuf:"bytes,2,rep,name=headers,proto3" json:"headers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Metadata      map[string]string      `protobuf:"bytes,3,rep,name=metadata,proto3" json:"metadata,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Events        []string               `protobuf:"bytes,4,rep,name=events,proto3" json:"events,omitempty"` // started, page, completed, failed
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Webhook) Reset() {
+	*x = Webhook{}
+	mi := &file_zapfetch_v1_common_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Webhook) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Webhook) ProtoMessage() {}
+
+func (x *Webhook) ProtoReflect() protoreflect.Message {
+	mi := &file_zapfetch_v1_common_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Webhook.ProtoReflect.Descriptor instead.
+func (*Webhook) Descriptor() ([]byte, []int) {
+	return file_zapfetch_v1_common_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *Webhook) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *Webhook) GetHeaders() map[string]string {
+	if x != nil {
+		return x.Headers
+	}
+	return nil
+}
+
+func (x *Webhook) GetMetadata() map[string]string {
+	if x != nil {
+		return x.Metadata
+	}
+	return nil
+}
+
+func (x *Webhook) GetEvents() []string {
+	if x != nil {
+		return x.Events
+	}
+	return nil
+}
+
 var File_zapfetch_v1_common_proto protoreflect.FileDescriptor
 
 const file_zapfetch_v1_common_proto_rawDesc = "" +
@@ -588,7 +1936,83 @@ const file_zapfetch_v1_common_proto_rawDesc = "" +
 	"\vProxyConfig\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x1a\n" +
 	"\busername\x18\x02 \x01(\tR\busername\x12\x1a\n" +
-	"\bpassword\x18\x03 \x01(\tR\bpassword*\x9e\x01\n" +
+	"\bpassword\x18\x03 \x01(\tR\bpassword\"B\n" +
+	"\bLocation\x12\x18\n" +
+	"\acountry\x18\x01 \x01(\tR\acountry\x12\x1c\n" +
+	"\tlanguages\x18\x02 \x03(\tR\tlanguages\"J\n" +
+	"\x11ScreenshotOptions\x12\x1b\n" +
+	"\tfull_page\x18\x01 \x01(\bR\bfullPage\x12\x18\n" +
+	"\aquality\x18\x02 \x01(\x05R\aquality\"&\n" +
+	"\x0eSummaryOptions\x12\x14\n" +
+	"\x05model\x18\x01 \x01(\tR\x05model\"\xac\x01\n" +
+	"\x06Format\x12+\n" +
+	"\x04type\x18\x01 \x01(\x0e2\x17.zapfetch.v1.FormatTypeR\x04type\x12>\n" +
+	"\n" +
+	"screenshot\x18\x02 \x01(\v2\x1e.zapfetch.v1.ScreenshotOptionsR\n" +
+	"screenshot\x125\n" +
+	"\asummary\x18\x03 \x01(\v2\x1b.zapfetch.v1.SummaryOptionsR\asummary\"\x7f\n" +
+	"\x06Parser\x12+\n" +
+	"\x04type\x18\x01 \x01(\x0e2\x17.zapfetch.v1.ParserTypeR\x04type\x12+\n" +
+	"\x04mode\x18\x02 \x01(\x0e2\x17.zapfetch.v1.ParserModeR\x04mode\x12\x1b\n" +
+	"\tmax_pages\x18\x03 \x01(\x05R\bmaxPages\"\x85\x04\n" +
+	"\x06Action\x12-\n" +
+	"\x04wait\x18\x01 \x01(\v2\x17.zapfetch.v1.ActionWaitH\x00R\x04wait\x12?\n" +
+	"\n" +
+	"screenshot\x18\x02 \x01(\v2\x1d.zapfetch.v1.ActionScreenshotH\x00R\n" +
+	"screenshot\x120\n" +
+	"\x05click\x18\x03 \x01(\v2\x18.zapfetch.v1.ActionClickH\x00R\x05click\x120\n" +
+	"\x05write\x18\x04 \x01(\v2\x18.zapfetch.v1.ActionWriteH\x00R\x05write\x120\n" +
+	"\x05press\x18\x05 \x01(\v2\x18.zapfetch.v1.ActionPressH\x00R\x05press\x123\n" +
+	"\x06scroll\x18\x06 \x01(\v2\x19.zapfetch.v1.ActionScrollH\x00R\x06scroll\x123\n" +
+	"\x06scrape\x18\a \x01(\v2\x19.zapfetch.v1.ActionScrapeH\x00R\x06scrape\x12U\n" +
+	"\x12execute_javascript\x18\b \x01(\v2$.zapfetch.v1.ActionExecuteJavascriptH\x00R\x11executeJavascript\x12*\n" +
+	"\x03pdf\x18\t \x01(\v2\x16.zapfetch.v1.ActionPdfH\x00R\x03pdfB\b\n" +
+	"\x06action\"]\n" +
+	"\n" +
+	"ActionWait\x12$\n" +
+	"\fmilliseconds\x18\x01 \x01(\x05H\x00R\fmilliseconds\x12\x1c\n" +
+	"\bselector\x18\x02 \x01(\tH\x00R\bselectorB\v\n" +
+	"\twait_type\"\x82\x01\n" +
+	"\x10ActionScreenshot\x12\x1b\n" +
+	"\tfull_page\x18\x01 \x01(\bR\bfullPage\x12\x18\n" +
+	"\aquality\x18\x02 \x01(\x05R\aquality\x127\n" +
+	"\bviewport\x18\x03 \x01(\v2\x1b.zapfetch.v1.ActionViewportR\bviewport\">\n" +
+	"\x0eActionViewport\x12\x14\n" +
+	"\x05width\x18\x01 \x01(\x05R\x05width\x12\x16\n" +
+	"\x06height\x18\x02 \x01(\x05R\x06height\";\n" +
+	"\vActionClick\x12\x1a\n" +
+	"\bselector\x18\x01 \x01(\tR\bselector\x12\x10\n" +
+	"\x03all\x18\x02 \x01(\bR\x03all\"!\n" +
+	"\vActionWrite\x12\x12\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\"\x1f\n" +
+	"\vActionPress\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\"H\n" +
+	"\fActionScroll\x12\x1c\n" +
+	"\tdirection\x18\x01 \x01(\tR\tdirection\x12\x1a\n" +
+	"\bselector\x18\x02 \x01(\tR\bselector\"\x0e\n" +
+	"\fActionScrape\"1\n" +
+	"\x17ActionExecuteJavascript\x12\x16\n" +
+	"\x06script\x18\x01 \x01(\tR\x06script\"`\n" +
+	"\tActionPdf\x12\x1f\n" +
+	"\vpage_format\x18\x01 \x01(\tR\n" +
+	"pageFormat\x12\x1c\n" +
+	"\tlandscape\x18\x02 \x01(\bR\tlandscape\x12\x14\n" +
+	"\x05scale\x18\x03 \x01(\x01R\x05scale\"_\n" +
+	"\rActionsResult\x12 \n" +
+	"\vscreenshots\x18\x01 \x03(\tR\vscreenshots\x12\x12\n" +
+	"\x04pdfs\x18\x02 \x03(\tR\x04pdfs\x12\x18\n" +
+	"\ascrapes\x18\x03 \x03(\tR\ascrapes\"\xa9\x02\n" +
+	"\aWebhook\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\x12;\n" +
+	"\aheaders\x18\x02 \x03(\v2!.zapfetch.v1.Webhook.HeadersEntryR\aheaders\x12>\n" +
+	"\bmetadata\x18\x03 \x03(\v2\".zapfetch.v1.Webhook.MetadataEntryR\bmetadata\x12\x16\n" +
+	"\x06events\x18\x04 \x03(\tR\x06events\x1a:\n" +
+	"\fHeadersEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a;\n" +
+	"\rMetadataEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01*\x9e\x01\n" +
 	"\bJobState\x12\x19\n" +
 	"\x15JOB_STATE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11JOB_STATE_PENDING\x10\x01\x12\x18\n" +
@@ -602,7 +2026,33 @@ const file_zapfetch_v1_common_proto_rawDesc = "" +
 	"\x12OUTPUT_FORMAT_HTML\x10\x02\x12\x16\n" +
 	"\x12OUTPUT_FORMAT_TEXT\x10\x03\x12\x16\n" +
 	"\x12OUTPUT_FORMAT_JSON\x10\x04\x12\x1a\n" +
-	"\x16OUTPUT_FORMAT_RAW_HTML\x10\x05B=Z;github.com/robinxaix/zapspark/gen/go/zapfetch/v1;zapfetchv1b\x06proto3"
+	"\x16OUTPUT_FORMAT_RAW_HTML\x10\x05*k\n" +
+	"\tProxyMode\x12\x1a\n" +
+	"\x16PROXY_MODE_UNSPECIFIED\x10\x00\x12\x14\n" +
+	"\x10PROXY_MODE_BASIC\x10\x01\x12\x17\n" +
+	"\x13PROXY_MODE_ENHANCED\x10\x02\x12\x13\n" +
+	"\x0fPROXY_MODE_AUTO\x10\x03*\xed\x01\n" +
+	"\n" +
+	"FormatType\x12\x1b\n" +
+	"\x17FORMAT_TYPE_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14FORMAT_TYPE_MARKDOWN\x10\x01\x12\x14\n" +
+	"\x10FORMAT_TYPE_HTML\x10\x02\x12\x18\n" +
+	"\x14FORMAT_TYPE_RAW_HTML\x10\x03\x12\x1a\n" +
+	"\x16FORMAT_TYPE_SCREENSHOT\x10\x04\x12\x15\n" +
+	"\x11FORMAT_TYPE_LINKS\x10\x05\x12\x16\n" +
+	"\x12FORMAT_TYPE_IMAGES\x10\x06\x12\x17\n" +
+	"\x13FORMAT_TYPE_SUMMARY\x10\a\x12\x14\n" +
+	"\x10FORMAT_TYPE_TEXT\x10\b*>\n" +
+	"\n" +
+	"ParserType\x12\x1b\n" +
+	"\x17PARSER_TYPE_UNSPECIFIED\x10\x00\x12\x13\n" +
+	"\x0fPARSER_TYPE_PDF\x10\x01*j\n" +
+	"\n" +
+	"ParserMode\x12\x1b\n" +
+	"\x17PARSER_MODE_UNSPECIFIED\x10\x00\x12\x14\n" +
+	"\x10PARSER_MODE_FAST\x10\x01\x12\x14\n" +
+	"\x10PARSER_MODE_AUTO\x10\x02\x12\x13\n" +
+	"\x0fPARSER_MODE_OCR\x10\x03B=Z;github.com/robinxaix/zapspark/gen/go/zapfetch/v1;zapfetchv1b\x06proto3"
 
 var (
 	file_zapfetch_v1_common_proto_rawDescOnce sync.Once
@@ -616,28 +2066,69 @@ func file_zapfetch_v1_common_proto_rawDescGZIP() []byte {
 	return file_zapfetch_v1_common_proto_rawDescData
 }
 
-var file_zapfetch_v1_common_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_zapfetch_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_zapfetch_v1_common_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
+var file_zapfetch_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
 var file_zapfetch_v1_common_proto_goTypes = []any{
-	(JobState)(0),       // 0: zapfetch.v1.JobState
-	(OutputFormat)(0),   // 1: zapfetch.v1.OutputFormat
-	(*Metadata)(nil),    // 2: zapfetch.v1.Metadata
-	(*Link)(nil),        // 3: zapfetch.v1.Link
-	(*Image)(nil),       // 4: zapfetch.v1.Image
-	(*Cost)(nil),        // 5: zapfetch.v1.Cost
-	(*Error)(nil),       // 6: zapfetch.v1.Error
-	(*ProxyConfig)(nil), // 7: zapfetch.v1.ProxyConfig
-	nil,                 // 8: zapfetch.v1.Metadata.HeadersEntry
-	nil,                 // 9: zapfetch.v1.Error.DetailsEntry
+	(JobState)(0),                   // 0: zapfetch.v1.JobState
+	(OutputFormat)(0),               // 1: zapfetch.v1.OutputFormat
+	(ProxyMode)(0),                  // 2: zapfetch.v1.ProxyMode
+	(FormatType)(0),                 // 3: zapfetch.v1.FormatType
+	(ParserType)(0),                 // 4: zapfetch.v1.ParserType
+	(ParserMode)(0),                 // 5: zapfetch.v1.ParserMode
+	(*Metadata)(nil),                // 6: zapfetch.v1.Metadata
+	(*Link)(nil),                    // 7: zapfetch.v1.Link
+	(*Image)(nil),                   // 8: zapfetch.v1.Image
+	(*Cost)(nil),                    // 9: zapfetch.v1.Cost
+	(*Error)(nil),                   // 10: zapfetch.v1.Error
+	(*ProxyConfig)(nil),             // 11: zapfetch.v1.ProxyConfig
+	(*Location)(nil),                // 12: zapfetch.v1.Location
+	(*ScreenshotOptions)(nil),       // 13: zapfetch.v1.ScreenshotOptions
+	(*SummaryOptions)(nil),          // 14: zapfetch.v1.SummaryOptions
+	(*Format)(nil),                  // 15: zapfetch.v1.Format
+	(*Parser)(nil),                  // 16: zapfetch.v1.Parser
+	(*Action)(nil),                  // 17: zapfetch.v1.Action
+	(*ActionWait)(nil),              // 18: zapfetch.v1.ActionWait
+	(*ActionScreenshot)(nil),        // 19: zapfetch.v1.ActionScreenshot
+	(*ActionViewport)(nil),          // 20: zapfetch.v1.ActionViewport
+	(*ActionClick)(nil),             // 21: zapfetch.v1.ActionClick
+	(*ActionWrite)(nil),             // 22: zapfetch.v1.ActionWrite
+	(*ActionPress)(nil),             // 23: zapfetch.v1.ActionPress
+	(*ActionScroll)(nil),            // 24: zapfetch.v1.ActionScroll
+	(*ActionScrape)(nil),            // 25: zapfetch.v1.ActionScrape
+	(*ActionExecuteJavascript)(nil), // 26: zapfetch.v1.ActionExecuteJavascript
+	(*ActionPdf)(nil),               // 27: zapfetch.v1.ActionPdf
+	(*ActionsResult)(nil),           // 28: zapfetch.v1.ActionsResult
+	(*Webhook)(nil),                 // 29: zapfetch.v1.Webhook
+	nil,                             // 30: zapfetch.v1.Metadata.HeadersEntry
+	nil,                             // 31: zapfetch.v1.Error.DetailsEntry
+	nil,                             // 32: zapfetch.v1.Webhook.HeadersEntry
+	nil,                             // 33: zapfetch.v1.Webhook.MetadataEntry
 }
 var file_zapfetch_v1_common_proto_depIdxs = []int32{
-	8, // 0: zapfetch.v1.Metadata.headers:type_name -> zapfetch.v1.Metadata.HeadersEntry
-	9, // 1: zapfetch.v1.Error.details:type_name -> zapfetch.v1.Error.DetailsEntry
-	2, // [2:2] is the sub-list for method output_type
-	2, // [2:2] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	30, // 0: zapfetch.v1.Metadata.headers:type_name -> zapfetch.v1.Metadata.HeadersEntry
+	31, // 1: zapfetch.v1.Error.details:type_name -> zapfetch.v1.Error.DetailsEntry
+	3,  // 2: zapfetch.v1.Format.type:type_name -> zapfetch.v1.FormatType
+	13, // 3: zapfetch.v1.Format.screenshot:type_name -> zapfetch.v1.ScreenshotOptions
+	14, // 4: zapfetch.v1.Format.summary:type_name -> zapfetch.v1.SummaryOptions
+	4,  // 5: zapfetch.v1.Parser.type:type_name -> zapfetch.v1.ParserType
+	5,  // 6: zapfetch.v1.Parser.mode:type_name -> zapfetch.v1.ParserMode
+	18, // 7: zapfetch.v1.Action.wait:type_name -> zapfetch.v1.ActionWait
+	19, // 8: zapfetch.v1.Action.screenshot:type_name -> zapfetch.v1.ActionScreenshot
+	21, // 9: zapfetch.v1.Action.click:type_name -> zapfetch.v1.ActionClick
+	22, // 10: zapfetch.v1.Action.write:type_name -> zapfetch.v1.ActionWrite
+	23, // 11: zapfetch.v1.Action.press:type_name -> zapfetch.v1.ActionPress
+	24, // 12: zapfetch.v1.Action.scroll:type_name -> zapfetch.v1.ActionScroll
+	25, // 13: zapfetch.v1.Action.scrape:type_name -> zapfetch.v1.ActionScrape
+	26, // 14: zapfetch.v1.Action.execute_javascript:type_name -> zapfetch.v1.ActionExecuteJavascript
+	27, // 15: zapfetch.v1.Action.pdf:type_name -> zapfetch.v1.ActionPdf
+	20, // 16: zapfetch.v1.ActionScreenshot.viewport:type_name -> zapfetch.v1.ActionViewport
+	32, // 17: zapfetch.v1.Webhook.headers:type_name -> zapfetch.v1.Webhook.HeadersEntry
+	33, // 18: zapfetch.v1.Webhook.metadata:type_name -> zapfetch.v1.Webhook.MetadataEntry
+	19, // [19:19] is the sub-list for method output_type
+	19, // [19:19] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_zapfetch_v1_common_proto_init() }
@@ -645,13 +2136,28 @@ func file_zapfetch_v1_common_proto_init() {
 	if File_zapfetch_v1_common_proto != nil {
 		return
 	}
+	file_zapfetch_v1_common_proto_msgTypes[11].OneofWrappers = []any{
+		(*Action_Wait)(nil),
+		(*Action_Screenshot)(nil),
+		(*Action_Click)(nil),
+		(*Action_Write)(nil),
+		(*Action_Press)(nil),
+		(*Action_Scroll)(nil),
+		(*Action_Scrape)(nil),
+		(*Action_ExecuteJavascript)(nil),
+		(*Action_Pdf)(nil),
+	}
+	file_zapfetch_v1_common_proto_msgTypes[12].OneofWrappers = []any{
+		(*ActionWait_Milliseconds)(nil),
+		(*ActionWait_Selector)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_zapfetch_v1_common_proto_rawDesc), len(file_zapfetch_v1_common_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   8,
+			NumEnums:      6,
+			NumMessages:   28,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -56,7 +56,7 @@ enum JobState {
   JOB_STATE_CANCELLED = 5;
 }
 
-// Output format enum
+// Output format enum (DEPRECATED — use FormatType in Format message instead)
 enum OutputFormat {
   OUTPUT_FORMAT_UNSPECIFIED = 0;
   OUTPUT_FORMAT_MARKDOWN = 1;
@@ -66,9 +66,166 @@ enum OutputFormat {
   OUTPUT_FORMAT_RAW_HTML = 5;
 }
 
-// Proxy configuration
+// Proxy configuration (DEPRECATED — use ProxyMode enum instead)
 message ProxyConfig {
   string url = 1;
   string username = 2;
   string password = 3;
+}
+
+// ============================================================================
+// Firecrawl v2 aligned types
+// ============================================================================
+
+// ProxyMode selects which proxy tier to use.
+enum ProxyMode {
+  PROXY_MODE_UNSPECIFIED = 0;
+  // Basic proxy for simple sites
+  PROXY_MODE_BASIC = 1;
+  // Enhanced proxy for sites with advanced anti-bot (costs up to 5 credits)
+  PROXY_MODE_ENHANCED = 2;
+  // Auto: retry with enhanced proxy on failure (Firecrawl default)
+  PROXY_MODE_AUTO = 3;
+}
+
+// Location settings for geo-targeted requests
+message Location {
+  // ISO 3166-1 alpha-2 country code (e.g. "US", "AU", "JP")
+  string country = 1;
+  // Preferred languages in order of priority (e.g. ["en-US", "en"])
+  repeated string languages = 2;
+}
+
+// FormatType enum for the firecrawl-aligned formats field
+enum FormatType {
+  FORMAT_TYPE_UNSPECIFIED = 0;
+  FORMAT_TYPE_MARKDOWN = 1;
+  FORMAT_TYPE_HTML = 2;
+  FORMAT_TYPE_RAW_HTML = 3;
+  FORMAT_TYPE_SCREENSHOT = 4;
+  FORMAT_TYPE_LINKS = 5;
+  FORMAT_TYPE_IMAGES = 6;
+  FORMAT_TYPE_SUMMARY = 7;
+  FORMAT_TYPE_TEXT = 8;
+}
+
+// Screenshot options for screenshot format
+message ScreenshotOptions {
+  bool full_page = 1;
+  int32 quality = 2;  // 1-100
+}
+
+// Summary options for summary format
+message SummaryOptions {
+  string model = 1;  // "fast" or "accurate"
+}
+
+// Format specifies a desired output format (can be simple type or typed with options).
+message Format {
+  FormatType type = 1;
+  ScreenshotOptions screenshot = 2;
+  SummaryOptions summary = 3;
+}
+
+// Parser configuration for file processing (PDF, etc.)
+message Parser {
+  ParserType type = 1;
+  ParserMode mode = 2;  // fast/auto/ocr for PDF
+  int32 max_pages = 3;
+}
+
+enum ParserType {
+  PARSER_TYPE_UNSPECIFIED = 0;
+  PARSER_TYPE_PDF = 1;
+}
+
+enum ParserMode {
+  PARSER_MODE_UNSPECIFIED = 0;
+  PARSER_MODE_FAST = 1;   // text-based extraction only
+  PARSER_MODE_AUTO = 2;   // fast first, fall back to OCR
+  PARSER_MODE_OCR = 3;    // OCR every page
+}
+
+// ============================================================================
+// Browser Actions (for the actions[] field in ScrapeOptions)
+// ============================================================================
+
+// A single browser action to perform before grabbing content.
+message Action {
+  oneof action {
+    ActionWait wait = 1;
+    ActionScreenshot screenshot = 2;
+    ActionClick click = 3;
+    ActionWrite write = 4;
+    ActionPress press = 5;
+    ActionScroll scroll = 6;
+    ActionScrape scrape = 7;
+    ActionExecuteJavascript execute_javascript = 8;
+    ActionPdf pdf = 9;
+  }
+}
+
+message ActionWait {
+  oneof wait_type {
+    int32 milliseconds = 1;  // Wait for duration
+    string selector = 2;     // Wait for element
+  }
+}
+
+message ActionScreenshot {
+  bool full_page = 1;
+  int32 quality = 2;  // 1-100
+  ActionViewport viewport = 3;
+}
+
+message ActionViewport {
+  int32 width = 1;
+  int32 height = 2;
+}
+
+message ActionClick {
+  string selector = 1;
+  bool all = 2;  // Click all matching elements
+}
+
+message ActionWrite {
+  string text = 1;
+}
+
+message ActionPress {
+  string key = 1;  // e.g. "Enter", "Escape"
+}
+
+message ActionScroll {
+  string direction = 1;  // "up" or "down" (default "down")
+  string selector = 2;   // Optional: CSS selector for scoped scroll
+}
+
+message ActionScrape {
+  // Scrape current page content (no params needed)
+}
+
+message ActionExecuteJavascript {
+  string script = 1;
+}
+
+message ActionPdf {
+  string page_format = 1;   // A0-A6, Letter, Legal, etc.
+  bool landscape = 2;
+  double scale = 3;
+}
+
+// ActionsResult holds output from browser actions (screenshots, pdfs, etc.)
+message ActionsResult {
+  repeated string screenshots = 1;  // Base64-encoded screenshot images
+  repeated string pdfs = 2;         // Base64-encoded PDF data
+  repeated string scrapes = 3;      // URLs scraped during actions
+}
+
+// Webhook specification for async job notifications
+message Webhook {
+  string url = 1;
+  map<string, string> headers = 2;
+  map<string, string> metadata = 3;
+  repeated string events = 4;  // started, page, completed, failed
 }
