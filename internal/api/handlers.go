@@ -699,6 +699,101 @@ func (h *Handlers) CreditUsageHandler(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+
+// ============================================================================
+// 11. InteractHandler — Execute code/prompt in browser session (Firecrawl aligned)
+// ============================================================================
+
+func (h *Handlers) InteractHandler(w http.ResponseWriter, r *http.Request) {
+	jobID := chi.URLParam(r, "jobId")
+	if jobID == "" {
+		writeErr(w, http.StatusBadRequest, "MISSING_JOB_ID", "jobId is required")
+		return
+	}
+
+	var req InteractRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeErr(w, http.StatusBadRequest, "INVALID_JSON", err.Error())
+		return
+	}
+
+	resp, err := h.Svc.ExecuteInteract(r.Context(), jobID, req)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "INTERACT_FAILED", err.Error())
+		return
+	}
+
+	if !resp.Success {
+		writeJSON(w, http.StatusBadRequest, map[string]interface{}{
+			"success": false,
+			"error":   resp.Error,
+		})
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success":               resp.Success,
+		"liveViewUrl":           resp.LiveViewUrl,
+		"interactiveLiveViewUrl": resp.InteractiveLiveViewUrl,
+		"output":                resp.Output,
+		"stdout":                resp.Stdout,
+		"result":                resp.Result,
+		"stderr":                resp.Stderr,
+		"exitCode":              resp.ExitCode,
+		"killed":                resp.Killed,
+	})
+}
+
+// ============================================================================
+// 12. StopInteractHandler — Destroy browser session (Firecrawl aligned)
+// ============================================================================
+
+func (h *Handlers) StopInteractHandler(w http.ResponseWriter, r *http.Request) {
+	jobID := chi.URLParam(r, "jobId")
+	if jobID == "" {
+		writeErr(w, http.StatusBadRequest, "MISSING_JOB_ID", "jobId is required")
+		return
+	}
+
+	resp, err := h.Svc.StopInteractSession(jobID)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "STOP_INTERACT_FAILED", err.Error())
+		return
+	}
+
+	if !resp.Success {
+		writeJSON(w, http.StatusNotFound, map[string]interface{}{
+			"success": false,
+			"error":   resp.Error,
+		})
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success":           resp.Success,
+		"sessionDurationMs": resp.SessionDurationMs,
+		"creditsBilled":     resp.CreditsBilled,
+	})
+}
+
+// ============================================================================
+// 13. BrowserListHandler — List browser sessions (Firecrawl aligned)
+// ============================================================================
+
+func (h *Handlers) BrowserListHandler(w http.ResponseWriter, r *http.Request) {
+	status := r.URL.Query().Get("status")
+	if status != "" && status != "active" && status != "destroyed" {
+		writeErr(w, http.StatusBadRequest, "INVALID_STATUS", "status must be 'active' or 'destroyed'")
+		return
+	}
+
+	resp := h.Svc.ListBrowserSessions(status)
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success":  resp.Success,
+		"sessions": resp.Sessions,
+	})
+}
+
 // ============================================================================
 // Shared helpers — used by both Handlers and ScrapeService
 // ============================================================================
