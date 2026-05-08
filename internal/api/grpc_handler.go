@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"strings"
 
 	zapfetchv1 "github.com/robinxaix/zapspark/gen/go/zapfetch/v1"
 	"github.com/robinxaix/zapspark/internal/scrape/engine"
@@ -317,37 +316,32 @@ func (h *GrpcHandler) Map(ctx context.Context, req *zapfetchv1.MapRequest) (*zap
 		return nil, status.Error(codes.InvalidArgument, "url is required")
 	}
 
-	links, err := h.svc.MapSite(ctx, req.Url, req.MaxDepth, req.MaxPages, req.ExcludePatterns)
+	limit := req.Limit
+	if limit <= 0 {
+		limit = 5000
+	}
+
+	mapEntries, err := h.svc.MapSite(ctx, req.Url, limit)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "%v", err)
 	}
 
-	// Also apply include patterns (substring match)
-	if len(req.IncludePatterns) > 0 {
-		filtered := make([]string, 0, len(links))
-		for _, l := range links {
-		for _, pat := range req.IncludePatterns {
-				if strings.Contains(l, pat) {
-					filtered = append(filtered, l)
-					break
-				}
-			}
-		}
-		links = filtered
-	}
-
-	entries := make([]*zapfetchv1.MapEntry, 0, len(links))
-	for _, l := range links {
-		entries = append(entries, &zapfetchv1.MapEntry{Url: l})
+	entries := make([]*zapfetchv1.MapEntry, 0, len(mapEntries))
+	for _, e := range mapEntries {
+		entries = append(entries, &zapfetchv1.MapEntry{
+			Url:         e.Loc,
+			Title:       e.Title,
+			Description: e.Description,
+		})
 	}
 
 	return &zapfetchv1.MapResponse{
 		Url:   req.Url,
 		Links: entries,
-		Total: int32(len(links)),
+		Total: int32(len(entries)),
 		Metadata: &zapfetchv1.Metadata{
 			Title:       fmt.Sprintf("Sitemap for %s", req.Url),
-			Description: fmt.Sprintf("Discovered %d URLs", len(links)),
+			Description: fmt.Sprintf("Discovered %d URLs", len(entries)),
 		},
 	}, nil
 }

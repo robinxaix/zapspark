@@ -256,7 +256,7 @@ func TestE2E_V0_Map_ReturnsSitemapURLs(t *testing.T) {
 
 	m := readJSON(t, resp)
 	assert.True(t, m["success"].(bool))
-	assert.NotNil(t, m["data"])
+	assert.NotNil(t, m["links"])
 }
 
 func TestE2E_V0_Map_MissingURL(t *testing.T) {
@@ -408,6 +408,7 @@ func TestE2E_V2_Map_Success(t *testing.T) {
 
 	m := readJSON(t, resp)
 	assert.True(t, m["success"].(bool))
+	assert.NotNil(t, m["links"])
 }
 
 func TestE2E_V2_Map_NoURL_Error(t *testing.T) {

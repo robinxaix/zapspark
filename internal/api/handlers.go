@@ -69,16 +69,23 @@ func getTeam(r *http.Request) *middleware.TeamInfo {
 // ============================================================================
 
 type mapReq struct {
-	URL     string `json:"url"`
-	Depth   int    `json:"depth,omitempty"`
-	Timeout int    `json:"timeout,omitempty"`
+	URL                   string `json:"url"`
+	Search                string `json:"search,omitempty"`
+	SitemapMode           string `json:"sitemap,omitempty"`
+	IncludeSubdomains     bool   `json:"includeSubdomains,omitempty"`
+	IgnoreQueryParameters bool   `json:"ignoreQueryParameters,omitempty"`
+	IgnoreCache           bool   `json:"ignoreCache,omitempty"`
+	Limit                 int    `json:"limit,omitempty"`
+	Timeout               int    `json:"timeout,omitempty"`
 }
 
 type mapEntry struct {
-	Loc        string  `json:"loc"`
-	LastMod    string  `json:"lastmod,omitempty"`
-	ChangeFreq string  `json:"changefreq,omitempty"`
-	Priority   float64 `json:"priority,omitempty"`
+	Loc         string  `json:"loc"`
+	LastMod     string  `json:"lastmod,omitempty"`
+	ChangeFreq  string  `json:"changefreq,omitempty"`
+	Priority    float64 `json:"priority,omitempty"`
+	Title       string  `json:"title,omitempty"`
+	Description string  `json:"description,omitempty"`
 }
 
 func (h *Handlers) MapHandler(w http.ResponseWriter, r *http.Request) {
@@ -92,11 +99,25 @@ func (h *Handlers) MapHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	depth := int32(req.Depth)
-	links, err := h.Svc.MapSite(r.Context(), req.URL, depth, 10000, nil)
+	limit := int32(req.Limit)
+	if limit <= 0 {
+		limit = 5000
+	}
+
+	entries, err := h.Svc.MapSite(r.Context(), req.URL, limit)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "SCRAPE_FAILED", err.Error())
 		return
+	}
+
+	// Convert to Firecrawl v2 Map response: {url, title, description}
+	links := make([]map[string]string, 0, len(entries))
+	for _, e := range entries {
+		links = append(links, map[string]string{
+			"url":         e.Loc,
+			"title":       e.Title,
+			"description": e.Description,
+		})
 	}
 
 	// Record quota usage
@@ -108,11 +129,8 @@ func (h *Handlers) MapHandler(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
-		"data": map[string]interface{}{
-			"urls":    links,
-			"count":   len(links),
-			"sitemap": req.URL,
-		},
+		"links":   links,
+		"total":   len(links),
 	})
 }
 
@@ -808,4 +826,43 @@ func extractBySelectors(fields map[string]interface{}, schema map[string]string)
 		result[field] = fmt.Sprintf("(selector: %q — use goquery for full HTML parsing)", sel)
 	}
 	return result
+}
+
+// deriveTitle extracts a human-readable title from a URL path.
+// Example: "https://example.com/blog/my-great-post" → "My Great Post"
+func deriveTitle(rawURL string) string {
+	s := rawURL
+	// Strip protocol
+	if idx := strings.Index(s, "://"); idx != -1 {
+		s = s[idx+3:]
+	}
+	// Strip hostname, keep path
+	if idx := strings.Index(s, "/"); idx != -1 {
+		s = s[idx:]
+	} else {
+		return ""
+	}
+	s = strings.Trim(s, "/")
+	if s == "" {
+		return ""
+	}
+	// Get last path segment
+	if idx := strings.LastIndex(s, "/"); idx != -1 {
+		s = s[idx+1:]
+	}
+	// Strip file extension
+	if idx := strings.LastIndex(s, "."); idx != -1 {
+		s = s[:idx]
+	}
+	// Replace separators
+	s = strings.ReplaceAll(s, "-", " ")
+	s = strings.ReplaceAll(s, "_", " ")
+	// Title case each word
+	words := strings.Fields(s)
+	for i, w := range words {
+		if len(w) > 0 {
+			words[i] = strings.ToUpper(w[:1]) + w[1:]
+		}
+	}
+	return strings.Join(words, " ")
 }

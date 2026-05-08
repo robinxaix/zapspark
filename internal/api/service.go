@@ -410,41 +410,28 @@ type WebhookConfig struct {
 }
 
 // MapSite discovers URLs from a sitemap.
-func (s *ScrapeService) MapSite(ctx context.Context, url string, maxDepth int32, maxPages int32, excludePatterns []string) ([]string, error) {
-	result, err := s.registry.Scrape(ctx, &engine.ScrapeRequest{URL: url})
+// Returns structured entries with auto-derived titles from URL paths.
+func (s *ScrapeService) MapSite(ctx context.Context, sitemapURL string, limit int32) ([]mapEntry, error) {
+	result, err := s.registry.Scrape(ctx, &engine.ScrapeRequest{URL: sitemapURL})
 	if err != nil {
 		return nil, fmt.Errorf("scrape failed: %w", err)
 	}
 
 	entries := parseSitemapXML(result.HTML)
-	links := make([]string, 0, len(entries))
-	for _, e := range entries {
-		links = append(links, e.Loc)
+	if entries == nil {
+		entries = make([]mapEntry, 0)
 	}
 
-	if maxDepth <= 0 {
-		maxDepth = 1
-	}
-	if maxDepth > 1 {
-		for _, e := range entries {
-			if strings.HasSuffix(e.Loc, ".xml") {
-				if sub, err := s.registry.Scrape(ctx, &engine.ScrapeRequest{URL: e.Loc}); err == nil {
-					for _, se := range parseSitemapXML(sub.HTML) {
-						links = append(links, se.Loc)
-					}
-				}
-			}
-		}
+	// Derive titles from URL paths
+	for i := range entries {
+		entries[i].Title = deriveTitle(entries[i].Loc)
 	}
 
-	// Apply exclude patterns
-	links = filterStrings(links, excludePatterns)
-
-	if maxPages > 0 && int32(len(links)) > maxPages {
-		links = links[:maxPages]
+	if limit > 0 && int32(len(entries)) > limit {
+		entries = entries[:limit]
 	}
 
-	return links, nil
+	return entries, nil
 }
 
 // SearchJobs searches across stored job results.

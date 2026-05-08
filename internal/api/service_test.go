@@ -71,19 +71,19 @@ func TestScrapeService_MapSite(t *testing.T) {
 
 	// example.com doesn't have a sitemap, so it should still return without error
 	// (the HTML won't be a valid sitemap XML, so links will be empty)
-	links, err := svc.MapSite(context.Background(), "https://example.com", 1, 100, nil)
+	entries, err := svc.MapSite(context.Background(), "https://example.com", 5000)
 	if err != nil {
 		t.Fatalf("MapSite failed: %v", err)
 	}
-	if links == nil {
-		t.Error("expected non-nil links slice")
+	if entries == nil {
+		t.Error("expected non-nil entries slice")
 	}
 }
 
 func TestScrapeService_MapSite_InvalidURL(t *testing.T) {
 	svc := newTestService(t)
 
-	_, err := svc.MapSite(context.Background(), "://bad-url", 1, 100, nil)
+	_, err := svc.MapSite(context.Background(), "://bad-url", 5000)
 	if err == nil {
 		t.Error("expected error for invalid URL")
 	}
