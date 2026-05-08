@@ -849,3 +849,49 @@ func filterStrings(items, patterns []string) []string {
 	}
 	return result
 }
+
+// ==========================================================================
+// 15. Activity — recent API activity log (Firecrawl v2)
+// ==========================================================================
+
+type activityEntry struct {
+	ID          string `json:"id"`
+	Type        string `json:"type"`
+	URL         string `json:"url"`
+	Status      string `json:"status"`
+	CreditsUsed int    `json:"creditsUsed"`
+	CreatedAt   string `json:"createdAt"`
+}
+
+// Activity returns recent API activity for a team.
+func (s *ScrapeService) Activity(ctx context.Context, teamID string, limit, offset int) ([]activityEntry, error) {
+	if teamID == "" {
+		teamID = zeroTeamID
+	}
+	if limit <= 0 || limit > 100 {
+		limit = 20
+	}
+
+	entries := make([]activityEntry, 0)
+	if s.jobs == nil {
+		return entries, nil
+	}
+
+	jobs, err := s.jobs.GetJobsByTeamID(ctx, teamID, limit, offset)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, job := range jobs {
+		entries = append(entries, activityEntry{
+			ID:          job.ID.String(),
+			Type:        job.Type,
+			URL:         job.Url.String,
+			Status:      job.Status,
+			CreditsUsed: 1, // default 1 credit per operation
+			CreatedAt:   job.CreatedAt.Time.Format(time.RFC3339),
+		})
+	}
+
+	return entries, nil
+}

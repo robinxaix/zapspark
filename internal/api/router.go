@@ -82,6 +82,9 @@ func NewRouter(reg *engine.Registry, database *db.DB, q *queue.Queue, qm *quota.
 		// Browser sessions
 		r.Get("/browser", h.BrowserListHandler)
 
+		// Activity log
+		r.Get("/activity", h.ActivityHandler)
+
 		// Team
 		r.Get("/team/queue-status", h.QueueStatusHandler)
 		r.Get("/team/credit-usage", h.CreditUsageHandler)

@@ -1088,3 +1088,33 @@ func (h *Handlers) CrawlErrorsHandler(w http.ResponseWriter, r *http.Request) {
 		"total":   len(errors),
 	})
 }
+
+// ==========================================================================
+// 18. ActivityHandler — recent API activity log (Firecrawl v2)
+// ==========================================================================
+
+func (h *Handlers) ActivityHandler(w http.ResponseWriter, r *http.Request) {
+	teamID := ""
+	if t := getTeam(r); t != nil {
+		teamID = t.TeamID
+	}
+
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+
+	entries, err := h.Svc.Activity(r.Context(), teamID, limit, offset)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "ACTIVITY_FAILED", err.Error())
+		return
+	}
+
+	if entries == nil {
+		entries = []activityEntry{}
+	}
+
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success":    true,
+		"activities": entries,
+		"total":      len(entries),
+	})
+}
