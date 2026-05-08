@@ -260,9 +260,10 @@ func (s *ScrapeService) BatchScrapeAsync(ctx context.Context, urls []string, tea
 				Payload: map[string]interface{}{"url": url, "batch_id": batchID},
 			})
 			if s.jobs != nil {
+				childOpts, _ := json.Marshal(map[string]interface{}{"batch_id": batchID})
 				s.jobs.CreateJob(ctx, db.CreateJobParams{
 					ID: childID, TeamID: teamID, Type: "scrape",
-					Status: "pending", URL: url, Priority: 5,
+					Status: "pending", URL: url, Options: childOpts, Priority: 5,
 				})
 			}
 		}
@@ -310,7 +311,107 @@ func (s *ScrapeService) BatchScrapeSync(ctx context.Context, urls []string, head
 	return results, succeeded, failed
 }
 
-// Crawl creates a crawl job and enqueues the starting URL.
+// BatchStatus returns aggregated status for a batch scrape job.
+func (s *ScrapeService) BatchStatus(ctx context.Context, batchID string) (*batchStatusResponse, error) {
+	if s.jobs == nil {
+		return nil, fmt.Errorf("job store not available")
+	}
+
+	jobs, err := s.jobs.GetJobsByBatchID(ctx, batchID)
+	if err != nil {
+		return nil, err
+	}
+	if len(jobs) == 0 {
+		return nil, fmt.Errorf("batch %s not found", batchID)
+	}
+
+	resp := &batchStatusResponse{
+		ID:     batchID,
+		Status: "active",
+	}
+
+	completed, failed, pending := 0, 0, 0
+	for _, j := range jobs {
+		switch j.Type {
+		case "batch_scrape":
+			resp.Status = j.Status
+		case "scrape":
+			child := batchChildStatus{
+				URL:    j.Url.String,
+				Status: j.Status,
+			}
+			if j.Error.String != "" {
+				child.Error = j.Error.String
+			}
+
+			resp.Children = append(resp.Children, child)
+			resp.Total++
+
+			switch j.Status {
+			case "completed":
+				completed++
+			case "failed":
+				failed++
+			case "pending", "queued":
+				pending++
+			}
+		}
+	}
+
+	resp.Completed = completed
+	resp.Failed = failed
+	resp.Pending = pending
+
+	// Derive aggregate status
+	if completed+failed == resp.Total && resp.Total > 0 {
+		resp.Status = "completed"
+	}
+
+	return resp, nil
+}
+
+type batchStatusResponse struct {
+	ID        string             `json:"id"`
+	Status    string             `json:"status"`
+	Total     int                `json:"total"`
+	Completed int                `json:"completed"`
+	Failed    int                `json:"failed"`
+	Pending   int                `json:"pending"`
+	Children  []batchChildStatus `json:"data"`
+}
+
+type batchChildStatus struct {
+	URL    string `json:"url"`
+	Status string `json:"status"`
+	Error  string `json:"error,omitempty"`
+}
+
+// CancelBatch cancels a batch scrape and all pending child jobs.
+func (s *ScrapeService) CancelBatch(ctx context.Context, batchID string) (*batchCancelResponse, error) {
+	if s.jobs == nil {
+		return nil, fmt.Errorf("job store not available")
+	}
+
+	// Update parent batch job status
+	if _, err := s.jobs.UpdateJobStatus(ctx, batchID, "cancelled"); err != nil {
+		// Parent may not exist — continue with children
+	}
+
+	cancelled, err := s.jobs.CancelPendingBatchChildren(ctx, batchID)
+	if err != nil {
+		return nil, err
+	}
+
+	return &batchCancelResponse{
+		Success:   true,
+		Cancelled: int(cancelled),
+	}, nil
+}
+
+type batchCancelResponse struct {
+	Success   bool `json:"success"`
+	Cancelled int  `json:"cancelled"`
+}
 func (s *ScrapeService) Crawl(ctx context.Context, url string, opts CrawlOptions, teamID string) (string, error) {
 	if teamID == "" {
 		teamID = zeroTeamID

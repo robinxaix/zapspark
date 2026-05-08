@@ -65,6 +65,9 @@ func NewRouter(reg *engine.Registry, database *db.DB, q *queue.Queue, qm *quota.
 		r.Post("/extract", h.ExtractHandler)
 		r.Post("/search", h.SearchHandler)
 		r.Post("/batch/scrape", h.BatchScrapeHandler)
+		r.Get("/batch/{batchId}", h.BatchStatusHandler)
+		r.Get("/batch/{batchId}/errors", h.BatchErrorsHandler)
+		r.Delete("/batch/{batchId}", h.BatchCancelHandler)
 
 		// Async jobs
 		r.Get("/scrape/{jobId}", h.ScrapeStatusHandler)

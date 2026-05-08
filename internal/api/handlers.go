@@ -961,3 +961,84 @@ func deriveTitle(rawURL string) string {
 	}
 	return strings.Join(words, " ")
 }
+
+// BatchStatusHandler returns the status of a batch scrape job (GET /v2/batch/{batchId}).
+func (h *Handlers) BatchStatusHandler(w http.ResponseWriter, r *http.Request) {
+	batchID := chi.URLParam(r, "batchId")
+	if batchID == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]interface{}{
+			"success": false, "error": "batchId is required",
+		})
+		return
+	}
+
+	status, err := h.Svc.BatchStatus(r.Context(), batchID)
+	if err != nil {
+		writeJSON(w, http.StatusNotFound, map[string]interface{}{
+			"success": false, "error": err.Error(),
+		})
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data":    status,
+	})
+}
+
+// BatchErrorsHandler returns errors for a batch scrape job (GET /v2/batch/{batchId}/errors).
+func (h *Handlers) BatchErrorsHandler(w http.ResponseWriter, r *http.Request) {
+	batchID := chi.URLParam(r, "batchId")
+	if batchID == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]interface{}{
+			"success": false, "error": "batchId is required",
+		})
+		return
+	}
+
+	status, err := h.Svc.BatchStatus(r.Context(), batchID)
+	if err != nil {
+		writeJSON(w, http.StatusNotFound, map[string]interface{}{
+			"success": false, "error": err.Error(),
+		})
+		return
+	}
+
+	// Filter children with errors only
+	var errors []batchChildStatus
+	for _, c := range status.Children {
+		if c.Error != "" || c.Status == "failed" {
+			errors = append(errors, c)
+		}
+	}
+
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"errors":  errors,
+		"total":   len(errors),
+	})
+}
+
+// BatchCancelHandler cancels a batch scrape job (DELETE /v2/batch/{batchId}).
+func (h *Handlers) BatchCancelHandler(w http.ResponseWriter, r *http.Request) {
+	batchID := chi.URLParam(r, "batchId")
+	if batchID == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]interface{}{
+			"success": false, "error": "batchId is required",
+		})
+		return
+	}
+
+	result, err := h.Svc.CancelBatch(r.Context(), batchID)
+	if err != nil {
+		writeJSON(w, http.StatusNotFound, map[string]interface{}{
+			"success": false, "error": err.Error(),
+		})
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": result.Success,
+		"data":    result,
+	})
+}

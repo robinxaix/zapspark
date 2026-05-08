@@ -223,3 +223,60 @@ func (r *JobsRepository) CountJobsByTeamAndStatus(ctx context.Context, teamID st
 	}
 	return count, nil
 }
+
+// GetJobsByBatchID returns all jobs belonging to a batch (parent + children).
+// Batch ID is stored in the Options JSONB field as {"batch_id": "..."}.
+func (r *JobsRepository) GetJobsByBatchID(ctx context.Context, batchID string) ([]gen.Job, error) {
+	if r.db == nil || r.db.Pool() == nil {
+		return nil, fmt.Errorf("database not initialized")
+	}
+
+	rows, err := r.db.Pool().Query(ctx,
+		`SELECT id, team_id, type, status, url, urls, options, result, error,
+		        engine, priority, attempts, max_attempts,
+		        created_at, updated_at, started_at, completed_at, scheduled_at
+		 FROM jobs
+		 WHERE options->>'batch_id' = $1
+		 ORDER BY created_at ASC`,
+		batchID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("get jobs by batch id: %w", err)
+	}
+	defer rows.Close()
+
+	var jobs []gen.Job
+	for rows.Next() {
+		var j gen.Job
+		if err := rows.Scan(
+			&j.ID, &j.TeamID, &j.Type, &j.Status, &j.Url, &j.Urls,
+			&j.Options, &j.Result, &j.Error, &j.Engine,
+			&j.Priority, &j.Attempts, &j.MaxAttempts,
+			&j.CreatedAt, &j.UpdatedAt, &j.StartedAt, &j.CompletedAt, &j.ScheduledAt,
+		); err != nil {
+			return nil, fmt.Errorf("scan batch job: %w", err)
+		}
+		jobs = append(jobs, j)
+	}
+	return jobs, rows.Err()
+}
+
+// CancelPendingBatchChildren cancels all pending child jobs in a batch.
+// Returns the number of jobs cancelled.
+func (r *JobsRepository) CancelPendingBatchChildren(ctx context.Context, batchID string) (int64, error) {
+	if r.db == nil || r.db.Pool() == nil {
+		return 0, fmt.Errorf("database not initialized")
+	}
+
+	tag, err := r.db.Pool().Exec(ctx,
+		`UPDATE jobs SET status = 'cancelled', updated_at = NOW()
+		 WHERE options->>'batch_id' = $1
+		   AND type = 'scrape'
+		   AND status IN ('pending', 'queued')`,
+		batchID,
+	)
+	if err != nil {
+		return 0, fmt.Errorf("cancel batch children: %w", err)
+	}
+	return tag.RowsAffected(), nil
+}
