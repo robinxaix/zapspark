@@ -190,10 +190,18 @@ func (h *Handlers) ExtractHandler(w http.ResponseWriter, r *http.Request) {
 // ============================================================================
 
 type searchReq struct {
-	Query  string `json:"query"`
-	URL    string `json:"url,omitempty"`
-	Limit  int    `json:"limit,omitempty"`
-	Offset int    `json:"offset,omitempty"`
+	Query            string          `json:"query"`
+	URL             string          `json:"url,omitempty"`
+	Limit           int             `json:"limit,omitempty"`
+	Offset          int             `json:"offset,omitempty"`
+	// Firecrawl v2 search fields
+	Sources         []string        `json:"sources,omitempty"`      // web, news, images, videos
+	Categories     []string        `json:"categories,omitempty"`  // news, blog, product
+	IncludeDomains []string        `json:"includeDomains,omitempty"`
+	ExcludeDomains []string        `json:"excludeDomains,omitempty"`
+	Tbs            string          `json:"tbs,omitempty"`        // time-based search (e.g., "d1" for past day)
+	Location      string          `json:"location,omitempty"`     // geographic location
+	ScrapeOptions  json.RawMessage `json:"scrapeOptions,omitempty"` // scrape each result
 }
 
 type searchResult struct {
@@ -220,7 +228,16 @@ func (h *Handlers) SearchHandler(w http.ResponseWriter, r *http.Request) {
 		teamID = t.TeamID
 	}
 
-	results, err := h.Svc.SearchJobs(r.Context(), req.Query, teamID, int32(req.Limit))
+	results, err := h.Svc.SearchJobs(r.Context(), SearchParams{
+		Query:          req.Query,
+		TeamID:         teamID,
+		Limit:          int32(req.Limit),
+		IncludeDomains: req.IncludeDomains,
+		ExcludeDomains: req.ExcludeDomains,
+		Sources:        req.Sources,
+		Tbs:            req.Tbs,
+		Location:       req.Location,
+	})
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "SEARCH_FAILED", err.Error())
 		return

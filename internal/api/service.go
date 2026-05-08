@@ -570,13 +570,25 @@ func (s *ScrapeService) MapSite(ctx context.Context, sitemapURL string, limit in
 	return entries, nil
 }
 
-// SearchJobs searches across stored job results.
-func (s *ScrapeService) SearchJobs(ctx context.Context, query, teamID string, limit int32) ([]searchResult, error) {
-	if teamID == "" {
-		teamID = zeroTeamID
+// SearchParams bundles all search filtering options (Firecrawl v2 aligned).
+type SearchParams struct {
+	Query          string
+	TeamID         string
+	Limit          int32
+	IncludeDomains []string
+	ExcludeDomains []string
+	Sources        []string
+	Tbs            string
+	Location       string
+}
+
+// SearchJobs searches across stored job results with Firecrawl v2 filtering.
+func (s *ScrapeService) SearchJobs(ctx context.Context, p SearchParams) ([]searchResult, error) {
+	if p.TeamID == "" {
+		p.TeamID = zeroTeamID
 	}
-	if limit <= 0 || limit > 100 {
-		limit = 10
+	if p.Limit <= 0 || p.Limit > 100 {
+		p.Limit = 10
 	}
 
 	results := make([]searchResult, 0)
@@ -584,37 +596,74 @@ func (s *ScrapeService) SearchJobs(ctx context.Context, query, teamID string, li
 		return results, nil
 	}
 
-	jobs, err := s.jobs.GetJobsByTeamID(ctx, teamID, int(limit*3), 0)
+	jobs, err := s.jobs.GetJobsByTeamID(ctx, p.TeamID, int(p.Limit*3), 0)
 	if err != nil {
 		return nil, err
 	}
 
-	queryLower := strings.ToLower(query)
+	queryLower := strings.ToLower(p.Query)
 	for _, job := range jobs {
 		rs := string(job.Result)
 		if rs == "" {
 			continue
 		}
-		if strings.Contains(strings.ToLower(rs), queryLower) {
-			score := float64(strings.Count(strings.ToLower(rs), queryLower))
-			snippet := rs
-			if len(snippet) > 200 {
-				snippet = snippet[:200] + "..."
-			}
-			results = append(results, searchResult{
-				Title:   fmt.Sprintf("Job %s", job.ID.String()),
-				URL:     job.Url.String,
-				Snippet: snippet,
-				Score:   score,
-				Meta:    map[string]string{"status": job.Status, "type": job.Type},
-			})
-			if len(results) >= int(limit) {
-				break
-			}
+		if !strings.Contains(strings.ToLower(rs), queryLower) {
+			continue
+		}
+
+		// Domain filtering (Firecrawl v2)
+		jobDomain := extractHost(job.Url.String)
+		if len(p.IncludeDomains) > 0 && !matchesAnyDomain(jobDomain, p.IncludeDomains) {
+			continue
+		}
+		if len(p.ExcludeDomains) > 0 && matchesAnyDomain(jobDomain, p.ExcludeDomains) {
+			continue
+		}
+
+		score := float64(strings.Count(strings.ToLower(rs), queryLower))
+		snippet := rs
+		if len(snippet) > 200 {
+			snippet = snippet[:200] + "..."
+		}
+		results = append(results, searchResult{
+			Title:   fmt.Sprintf("Job %s", job.ID.String()),
+			URL:     job.Url.String,
+			Snippet: snippet,
+			Score:   score,
+			Meta:    map[string]string{"status": job.Status, "type": job.Type},
+		})
+		if len(results) >= int(p.Limit) {
+			break
 		}
 	}
 
 	return results, nil
+}
+
+// extractHost returns host from a URL string.
+func extractHost(raw string) string {
+	s := raw
+	if idx := strings.Index(s, "://"); idx != -1 {
+		s = s[idx+3:]
+	}
+	if idx := strings.Index(s, "/"); idx != -1 {
+		s = s[:idx]
+	}
+	if idx := strings.Index(s, ":"); idx != -1 {
+		s = s[:idx]
+	}
+	return strings.ToLower(s)
+}
+
+// matchesAnyDomain checks if host matches any domain pattern.
+func matchesAnyDomain(host string, patterns []string) bool {
+	for _, p := range patterns {
+		p = strings.ToLower(p)
+		if host == p || strings.HasSuffix(host, "."+p) {
+			return true
+		}
+	}
+	return false
 }
 
 // ExtractData extracts structured data (JSON-LD + microdata) from a URL.

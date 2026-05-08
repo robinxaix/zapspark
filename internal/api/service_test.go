@@ -176,7 +176,7 @@ func TestScrapeService_Crawl_NoQueue(t *testing.T) {
 func TestScrapeService_SearchJobs_NoDB(t *testing.T) {
 	svc := newTestService(t)
 
-	results, err := svc.SearchJobs(context.Background(), "test", "", 10)
+	results, err := svc.SearchJobs(context.Background(), SearchParams{Query: "test", Limit: 10})
 	if err != nil {
 		t.Fatalf("SearchJobs failed: %v", err)
 	}

@@ -355,7 +355,11 @@ func (h *GrpcHandler) Search(ctx context.Context, req *zapfetchv1.SearchRequest)
 		return nil, status.Error(codes.InvalidArgument, "query is required")
 	}
 
-	sr, err := h.svc.SearchJobs(ctx, req.Query, zeroTeamID, req.Limit)
+	sr, err := h.svc.SearchJobs(ctx, SearchParams{
+		Query:  req.Query,
+		TeamID: zeroTeamID,
+		Limit:  req.Limit,
+	})
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "%v", err)
 	}
