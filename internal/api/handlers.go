@@ -1042,3 +1042,32 @@ func (h *Handlers) BatchCancelHandler(w http.ResponseWriter, r *http.Request) {
 		"data":    result,
 	})
 }
+
+// CrawlErrorsHandler returns crawl error details (GET /v2/crawl/{jobId}/errors).
+func (h *Handlers) CrawlErrorsHandler(w http.ResponseWriter, r *http.Request) {
+	jobID := chi.URLParam(r, "jobId")
+	if jobID == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]interface{}{
+			"success": false, "error": "jobId is required",
+		})
+		return
+	}
+
+	errors, err := h.Svc.CrawlErrors(r.Context(), jobID)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]interface{}{
+			"success": false, "error": err.Error(),
+		})
+		return
+	}
+
+	if errors == nil {
+		errors = []crawlErrorEntry{}
+	}
+
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"errors":  errors,
+		"total":   len(errors),
+	})
+}

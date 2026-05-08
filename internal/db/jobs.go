@@ -280,3 +280,40 @@ func (r *JobsRepository) CancelPendingBatchChildren(ctx context.Context, batchID
 	}
 	return tag.RowsAffected(), nil
 }
+
+// GetCrawlErrors returns failed child jobs for a crawl.
+func (r *JobsRepository) GetCrawlErrors(ctx context.Context, crawlID string) ([]gen.Job, error) {
+	if r.db == nil || r.db.Pool() == nil {
+		return nil, fmt.Errorf("database not initialized")
+	}
+
+	rows, err := r.db.Pool().Query(ctx,
+		`SELECT id, team_id, type, status, url, urls, options, result, error,
+		        engine, priority, attempts, max_attempts,
+		        created_at, updated_at, started_at, completed_at, scheduled_at
+		 FROM jobs
+		 WHERE options->>'crawl_id' = $1
+		   AND (status = 'failed' OR error IS NOT NULL)
+		 ORDER BY created_at ASC`,
+		crawlID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("get crawl errors: %w", err)
+	}
+	defer rows.Close()
+
+	var jobs []gen.Job
+	for rows.Next() {
+		var j gen.Job
+		if err := rows.Scan(
+			&j.ID, &j.TeamID, &j.Type, &j.Status, &j.Url, &j.Urls,
+			&j.Options, &j.Result, &j.Error, &j.Engine,
+			&j.Priority, &j.Attempts, &j.MaxAttempts,
+			&j.CreatedAt, &j.UpdatedAt, &j.StartedAt, &j.CompletedAt, &j.ScheduledAt,
+		); err != nil {
+			return nil, fmt.Errorf("scan crawl error: %w", err)
+		}
+		jobs = append(jobs, j)
+	}
+	return jobs, rows.Err()
+}

@@ -412,6 +412,36 @@ type batchCancelResponse struct {
 	Success   bool `json:"success"`
 	Cancelled int  `json:"cancelled"`
 }
+
+// CrawlErrors returns error details for a crawl job.
+func (s *ScrapeService) CrawlErrors(ctx context.Context, crawlID string) ([]crawlErrorEntry, error) {
+	if s.jobs == nil {
+		return nil, fmt.Errorf("job store not available")
+	}
+
+	jobs, err := s.jobs.GetCrawlErrors(ctx, crawlID)
+	if err != nil {
+		return nil, err
+	}
+
+	var errors []crawlErrorEntry
+	for _, j := range jobs {
+		errors = append(errors, crawlErrorEntry{
+			URL:     j.Url.String,
+			Error:   j.Error.String,
+			Status:  j.Status,
+			Attempt: int(j.Attempts),
+		})
+	}
+	return errors, nil
+}
+
+type crawlErrorEntry struct {
+	URL     string `json:"url"`
+	Error   string `json:"error"`
+	Status  string `json:"status"`
+	Attempt int    `json:"attempt"`
+}
 func (s *ScrapeService) Crawl(ctx context.Context, url string, opts CrawlOptions, teamID string) (string, error) {
 	if teamID == "" {
 		teamID = zeroTeamID
