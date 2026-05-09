@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -1117,4 +1118,71 @@ func (h *Handlers) ActivityHandler(w http.ResponseWriter, r *http.Request) {
 		"activities": entries,
 		"total":      len(entries),
 	})
+}
+
+// ==========================================================================
+// 19. ParseHandler — upload & parse documents (Firecrawl v2)
+// POST /v2/parse (multipart/form-data)
+// ==========================================================================
+
+func (h *Handlers) ParseHandler(w http.ResponseWriter, r *http.Request) {
+	// Limit upload size to 50 MB.
+	r.Body = http.MaxBytesReader(w, r.Body, 50<<20)
+
+	if err := r.ParseMultipartForm(50 << 20); err != nil {
+		writeErr(w, http.StatusBadRequest, "PARSE_FAILED", "failed to parse multipart form: "+err.Error())
+		return
+	}
+
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, "PARSE_FAILED", "missing file field: "+err.Error())
+		return
+	}
+	defer file.Close()
+
+	data, err := io.ReadAll(file)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "PARSE_FAILED", "failed to read file: "+err.Error())
+		return
+	}
+
+	// Parse options from the "options" form field (JSON).
+	var opts parseOptions
+	if rawOpts := r.FormValue("options"); rawOpts != "" {
+		if err := json.Unmarshal([]byte(rawOpts), &opts); err != nil {
+			writeErr(w, http.StatusBadRequest, "PARSE_FAILED", "invalid options JSON: "+err.Error())
+			return
+		}
+	}
+
+	result, err := h.Svc.Parse(r.Context(), header.Filename, data, opts)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, "PARSE_FAILED", err.Error())
+		return
+	}
+
+	// Build credit usage info.
+	resp := map[string]interface{}{
+		"success": true,
+		"data": map[string]interface{}{
+			"markdown": result.Markdown,
+			"rawHtml":  result.RawHTML,
+			"text":     result.Text,
+			"metadata": map[string]interface{}{
+				"title":       result.Metadata.Title,
+				"description": result.Metadata.Description,
+				"language":    result.Metadata.Language,
+				"sourceURL":   result.Metadata.SourceURL,
+				"pageCount":   result.Metadata.PageCount,
+				"fileType":    result.Metadata.FileType,
+				"fileSize":    result.Metadata.FileSize,
+			},
+			"cost": map[string]interface{}{
+				"credits": 1,
+			},
+		},
+	}
+
+	writeJSON(w, http.StatusOK, resp)
 }

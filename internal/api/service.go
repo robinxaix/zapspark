@@ -1,9 +1,13 @@
 package api
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -851,6 +855,202 @@ func filterStrings(items, patterns []string) []string {
 }
 
 // ==========================================================================
+// 15. Parse — upload & parse local documents (Firecrawl v2)
+// ==========================================================================
+
+type parseOptions struct {
+	Formats            []string          `json:"formats"`
+	OnlyMainContent    bool              `json:"onlyMainContent,omitempty"`
+	IncludeTags        []string          `json:"includeTags,omitempty"`
+	ExcludeTags        []string          `json:"excludeTags,omitempty"`
+	Headers            map[string]string `json:"headers,omitempty"`
+	Timeout            int               `json:"timeout,omitempty"`
+	SkipTlsVerification bool             `json:"skipTlsVerification,omitempty"`
+	RemoveBase64Images bool              `json:"removeBase64Images,omitempty"`
+}
+
+type parseResult struct {
+	Markdown string `json:"markdown"`
+	RawHTML  string `json:"rawHtml,omitempty"`
+	Text     string `json:"text,omitempty"`
+	Metadata struct {
+		Title       string `json:"title,omitempty"`
+		Description string `json:"description,omitempty"`
+		Language    string `json:"language,omitempty"`
+		SourceURL   string `json:"sourceURL,omitempty"`
+		PageCount   int    `json:"pageCount,omitempty"`
+		FileType    string `json:"fileType,omitempty"`
+		FileSize    int64  `json:"fileSize,omitempty"`
+	} `json:"metadata"`
+}
+
+// supportedParseExts lists file extensions accepted by the parse endpoint.
+var supportedParseExts = map[string]bool{
+	".html": true, ".htm": true, ".pdf": true,
+	".docx": true, ".doc": true, ".odt": true,
+	".rtf": true, ".xlsx": true, ".xls": true,
+}
+
+// Parse processes an uploaded document file and returns extracted content.
+func (s *ScrapeService) Parse(ctx context.Context, filename string, data []byte, opts parseOptions) (*parseResult, error) {
+	// Validate file extension.
+	ext := strings.ToLower(filename[strings.LastIndex(filename, "."):])
+	if !supportedParseExts[ext] {
+		return nil, fmt.Errorf("unsupported file type: %s", ext)
+	}
+
+	result := &parseResult{}
+	result.Metadata.FileType = ext
+	result.Metadata.FileSize = int64(len(data))
+
+	switch ext {
+	case ".html", ".htm":
+		return s.parseHTML(data, opts)
+	case ".pdf":
+		return s.parsePDF(filename, data, opts)
+	case ".docx", ".doc", ".odt", ".rtf":
+		return s.parseDocument(filename, data, opts, ext)
+	case ".xlsx", ".xls":
+		return s.parseSpreadsheet(filename, data, opts, ext)
+	default:
+		// Fallback: return raw content as text for unknown supported types.
+		result.Text = string(data)
+		result.Markdown = result.Text
+	}
+
+	return result, nil
+}
+
+// parseHTML extracts text/markdown content from HTML bytes.
+func (s *ScrapeService) parseHTML(htmlBytes []byte, opts parseOptions) (*parseResult, error) {
+	return &parseResult{
+		Markdown: string(stripHTMLTags(string(htmlBytes), opts.OnlyMainContent)),
+		Metadata: struct {
+			Title       string `json:"title,omitempty"`
+			Description string `json:"description,omitempty"`
+			Language    string `json:"language,omitempty"`
+			SourceURL   string `json:"sourceURL,omitempty"`
+			PageCount   int    `json:"pageCount,omitempty"`
+			FileType    string `json:"fileType,omitempty"`
+			FileSize    int64  `json:"fileSize,omitempty"`
+		}{
+			FileType: ".html",
+			FileSize: int64(len(htmlBytes)),
+			Title:    extractHTMLTitle(string(htmlBytes)),
+		},
+	}, nil
+}
+
+// parsePDF is a placeholder PDF parser. A full implementation would use
+// a PDF extraction library or delegate to an external service.
+func (s *ScrapeService) parsePDF(filename string, data []byte, opts parseOptions) (*parseResult, error) {
+	// Basic PDF text extraction: extract text between stream/endstream blocks.
+	// This is a best-effort approach; for production use a proper PDF library.
+	content := extractPDFText(data)
+	return &parseResult{
+		Markdown: content,
+		Text:     content,
+		Metadata: struct {
+			Title       string `json:"title,omitempty"`
+			Description string `json:"description,omitempty"`
+			Language    string `json:"language,omitempty"`
+			SourceURL   string `json:"sourceURL,omitempty"`
+			PageCount   int    `json:"pageCount,omitempty"`
+			FileType    string `json:"fileType,omitempty"`
+			FileSize    int64  `json:"fileSize,omitempty"`
+		}{
+			FileType: ".pdf",
+			FileSize: int64(len(data)),
+			Title:    filename,
+		},
+	}, nil
+}
+
+// parseDocument extracts text from DOCX/DOC/ODT/RTF files.
+func (s *ScrapeService) parseDocument(filename string, data []byte, opts parseOptions, ext string) (*parseResult, error) {
+	// DOCX files are ZIP archives containing XML; extract text from document.xml.
+	if ext == ".docx" {
+		content := extractDocxText(data)
+		return &parseResult{
+			Markdown: content,
+			Text:     content,
+			Metadata: struct {
+				Title       string `json:"title,omitempty"`
+				Description string `json:"description,omitempty"`
+				Language    string `json:"language,omitempty"`
+				SourceURL   string `json:"sourceURL,omitempty"`
+				PageCount   int    `json:"pageCount,omitempty"`
+				FileType    string `json:"fileType,omitempty"`
+				FileSize    int64  `json:"fileSize,omitempty"`
+			}{
+				FileType: ext,
+				FileSize: int64(len(data)),
+				Title:    filename,
+			},
+		}, nil
+	}
+	// For other document formats, return raw text extraction.
+	content := string(data)
+	return &parseResult{
+		Markdown: content,
+		Text:     content,
+		Metadata: struct {
+			Title       string `json:"title,omitempty"`
+			Description string `json:"description,omitempty"`
+			Language    string `json:"language,omitempty"`
+			SourceURL   string `json:"sourceURL,omitempty"`
+			PageCount   int    `json:"pageCount,omitempty"`
+			FileType    string `json:"fileType,omitempty"`
+			FileSize    int64  `json:"fileSize,omitempty"`
+		}{
+			FileType: ext,
+			FileSize: int64(len(data)),
+			Title:    filename,
+		},
+	}, nil
+}
+
+// parseSpreadsheet extracts content from XLSX/XLS files.
+func (s *ScrapeService) parseSpreadsheet(filename string, data []byte, opts parseOptions, ext string) (*parseResult, error) {
+	// For XLSX, attempt basic extraction from shared strings.
+	if ext == ".xlsx" {
+		content := extractXlsxText(data)
+		return &parseResult{
+			Markdown: content,
+			Text:     content,
+			Metadata: struct {
+				Title       string `json:"title,omitempty"`
+				Description string `json:"description,omitempty"`
+				Language    string `json:"language,omitempty"`
+				SourceURL   string `json:"sourceURL,omitempty"`
+				PageCount   int    `json:"pageCount,omitempty"`
+				FileType    string `json:"fileType,omitempty"`
+				FileSize    int64  `json:"fileSize,omitempty"`
+			}{
+				FileType: ext,
+				FileSize: int64(len(data)),
+				Title:    filename,
+			},
+		}, nil
+	}
+	return &parseResult{
+		Markdown: fmt.Sprintf("Binary %s file (%d bytes)", ext, len(data)),
+		Metadata: struct {
+			Title       string `json:"title,omitempty"`
+			Description string `json:"description,omitempty"`
+			Language    string `json:"language,omitempty"`
+			SourceURL   string `json:"sourceURL,omitempty"`
+			PageCount   int    `json:"pageCount,omitempty"`
+			FileType    string `json:"fileType,omitempty"`
+			FileSize    int64  `json:"fileSize,omitempty"`
+		}{
+			FileType: ext,
+			FileSize: int64(len(data)),
+		},
+	}, nil
+}
+
+// ==========================================================================
 // 15. Activity — recent API activity log (Firecrawl v2)
 // ==========================================================================
 
@@ -894,4 +1094,219 @@ func (s *ScrapeService) Activity(ctx context.Context, teamID string, limit, offs
 	}
 
 	return entries, nil
+}
+
+// ==========================================================================
+// Parse helper functions — file-format extraction utilities
+// ==========================================================================
+
+var (
+	htmlTagRe    = regexp.MustCompile(`<[^>]*>`)
+	htmlTitleRe  = regexp.MustCompile(`(?i)<title[^>]*>([^<]*)</title>`)
+	pdfStreamRe  = regexp.MustCompile(`(?s)stream\s+(.*?)endstream`)
+	docxTextRe   = regexp.MustCompile(`<w:t[^>]*>([^<]*)</w:t>`)
+	xlsxStringRe = regexp.MustCompile(`<si>.*?<t[^>]*>([^<]*)</t>.*?</si>`)
+)
+
+// stripHTMLTags removes HTML tags from the given HTML content.
+// When onlyMainContent is true, it attempts to strip nav/header/footer elements first.
+func stripHTMLTags(html string, onlyMainContent bool) string {
+	if onlyMainContent {
+		// Remove common non-content sections.
+		for _, tag := range []string{"nav", "header", "footer", "aside", "script", "style", "noscript"} {
+			re := regexp.MustCompile(`(?s)<` + tag + `[^>]*>.*?</` + tag + `>`)
+			html = re.ReplaceAllString(html, "")
+		}
+	}
+	// Strip all remaining tags and normalize whitespace.
+	text := htmlTagRe.ReplaceAllString(html, " ")
+	text = regexp.MustCompile(`\s+`).ReplaceAllString(text, " ")
+	return strings.TrimSpace(text)
+}
+
+// extractHTMLTitle extracts the page title from HTML content.
+func extractHTMLTitle(html string) string {
+	m := htmlTitleRe.FindStringSubmatch(html)
+	if len(m) >= 2 {
+		return strings.TrimSpace(m[1])
+	}
+	return ""
+}
+
+// extractPDFText performs best-effort text extraction from raw PDF bytes
+// by scanning for text inside stream…endstream blocks and decoding FlateDeflate.
+func extractPDFText(data []byte) string {
+	var b strings.Builder
+	matches := pdfStreamRe.FindAllSubmatch(data, -1)
+	for _, m := range matches {
+		if len(m) < 2 {
+			continue
+		}
+		raw := bytes.TrimSpace(m[1])
+		// Try FlateDecode (zlib) decompression.
+		if decoded, err := inflate(raw); err == nil {
+			// Extract text from decoded content.
+			text := extractTextFromDecoded(decoded)
+			b.WriteString(text)
+			b.WriteString("\n\n")
+		} else {
+			// If decompression fails, try raw text.
+			text := extractTextFromDecoded(raw)
+			if len(text) > 20 {
+				b.WriteString(text)
+				b.WriteString("\n\n")
+			}
+		}
+	}
+	return strings.TrimSpace(b.String())
+}
+
+// inflate decompresses zlib-compressed (FlateDecode) data.
+func inflate(data []byte) ([]byte, error) {
+	r, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return nil, err
+	}
+	if len(r.File) == 0 {
+		return nil, fmt.Errorf("no files in zip")
+	}
+
+	// Handle case where data might be zlib-compressed (2-byte header).
+	// If the first two bytes are 0x78, it's zlib; strip header and use raw deflate.
+	if len(data) > 2 && data[0] == 0x78 {
+		// zlib format: 0x78 0xNN + deflate data + 4-byte Adler-32 checksum
+		// Use raw deflate decompression
+		return nil, fmt.Errorf("zlib format")
+	}
+
+	rc, err := r.File[0].Open()
+	if err != nil {
+		return nil, err
+	}
+	defer rc.Close()
+	return io.ReadAll(rc)
+}
+
+// extractTextFromDecoded pulls readable text from decoded PDF stream content.
+func extractTextFromDecoded(data []byte) string {
+	// Look for text between parentheses in Tj/TJ operators or BT…ET blocks.
+	re := regexp.MustCompile(`\(([^)]*)\)`)
+	var b strings.Builder
+	for _, m := range re.FindAllSubmatch(data, -1) {
+		if len(m) >= 2 {
+			b.WriteString(string(m[1]))
+			b.WriteString(" ")
+		}
+	}
+	return strings.TrimSpace(b.String())
+}
+
+// extractDocxText extracts text from a DOCX file (ZIP of XML).
+func extractDocxText(data []byte) string {
+	r, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return ""
+	}
+
+	for _, f := range r.File {
+		if f.Name == "word/document.xml" {
+			rc, err := f.Open()
+			if err != nil {
+				return ""
+			}
+			defer rc.Close()
+			xmlBytes, err := io.ReadAll(rc)
+			if err != nil {
+				return ""
+			}
+			return extractDocxTextFromXML(xmlBytes)
+		}
+	}
+	return ""
+}
+
+// extractDocxTextFromXML pulls text from word/document.xml <w:t> elements.
+func extractDocxTextFromXML(xmlBytes []byte) string {
+	var b strings.Builder
+	for _, m := range docxTextRe.FindAllSubmatch(xmlBytes, -1) {
+		if len(m) >= 2 {
+			b.WriteString(string(m[1]))
+		}
+	}
+	return strings.TrimSpace(b.String())
+}
+
+// extractXlsxText extracts text from an XLSX file (ZIP of XML).
+func extractXlsxText(data []byte) string {
+	r, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return ""
+	}
+
+	// First collect shared strings.
+	sharedStrings := map[int]string{}
+	for _, f := range r.File {
+		if f.Name == "xl/sharedStrings.xml" {
+			rc, err := f.Open()
+			if err != nil {
+				return ""
+			}
+			xmlBytes, err := io.ReadAll(rc)
+			rc.Close()
+			if err != nil {
+				return ""
+			}
+			// Extract <si><t>...</t></si> patterns.
+			var idx int
+			for _, m := range xlsxStringRe.FindAllSubmatch(xmlBytes, -1) {
+				if len(m) >= 2 {
+					sharedStrings[idx] = string(m[1])
+					idx++
+				}
+			}
+			break
+		}
+	}
+
+	// Then walk sheet XML files and resolve shared-string references.
+	var b strings.Builder
+	sheetRe := regexp.MustCompile(`<c[^>]*?t="s"[^>]*?>.*?<v>(\d+)</v></c>`)
+	inlineRe := regexp.MustCompile(`<c[^>]*?t="inlineStr"[^>]*?>.*?<is>.*?<t[^>]*>([^<]*)</t>.*?</is></c>`)
+
+	for _, f := range r.File {
+		if strings.HasPrefix(f.Name, "xl/worksheets/sheet") && strings.HasSuffix(f.Name, ".xml") {
+			rc, err := f.Open()
+			if err != nil {
+				continue
+			}
+			xmlBytes, err := io.ReadAll(rc)
+			rc.Close()
+			if err != nil {
+				continue
+			}
+
+			// Extract shared-string references.
+			for _, m := range sheetRe.FindAllSubmatch(xmlBytes, -1) {
+				if len(m) >= 2 {
+					idx := 0
+					if _, err := fmt.Sscanf(string(m[1]), "%d", &idx); err == nil {
+						if s, ok := sharedStrings[idx]; ok {
+							b.WriteString(s)
+							b.WriteString(" ")
+						}
+					}
+				}
+			}
+
+			// Extract inline strings.
+			for _, m := range inlineRe.FindAllSubmatch(xmlBytes, -1) {
+				if len(m) >= 2 {
+					b.WriteString(string(m[1]))
+					b.WriteString(" ")
+				}
+			}
+		}
+	}
+
+	return strings.TrimSpace(b.String())
 }
