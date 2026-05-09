@@ -24,7 +24,7 @@ func newE2EServer(t *testing.T) (*httptest.Server, *engine.Registry) {
 	t.Helper()
 	reg := engine.NewRegistry()
 	reg.Register(engine.NewHTTPEngine())
-	r := api.NewRouter(reg, nil, nil, nil, nil)
+	r := api.NewRouter(reg, nil, nil, nil, nil, nil)
 	return httptest.NewServer(r), reg
 }
 

@@ -103,7 +103,7 @@ func TestNewRouterNilSvc(t *testing.T) {
 	reg.Register(engine.NewHTTPEngine())
 
 	// Passing nil svc should NOT panic — auto-create inside NewRouter
-	router := NewRouter(reg, nil, nil, nil, nil)
+	router := NewRouter(reg, nil, nil, nil, nil, nil)
 	if router == nil {
 		t.Fatal("expected non-nil router")
 	}

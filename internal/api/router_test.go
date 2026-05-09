@@ -13,7 +13,7 @@ import (
 )
 
 func TestRouter_HealthCheck(t *testing.T) {
-	router := api.NewRouter(nil, nil, nil, nil, nil)
+	router := api.NewRouter(nil, nil, nil, nil, nil, nil)
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -24,7 +24,7 @@ func TestRouter_HealthCheck(t *testing.T) {
 }
 
 func TestRouter_V0_Scrape_MissingURL(t *testing.T) {
-	router := api.NewRouter(nil, nil, nil, nil, nil)
+	router := api.NewRouter(nil, nil, nil, nil, nil, nil)
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -37,7 +37,7 @@ func TestRouter_V0_Scrape_MissingURL(t *testing.T) {
 }
 
 func TestRouter_V0_Scrape_InvalidJSON(t *testing.T) {
-	router := api.NewRouter(nil, nil, nil, nil, nil)
+	router := api.NewRouter(nil, nil, nil, nil, nil, nil)
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -52,7 +52,7 @@ func TestRouter_V0_Scrape_InvalidJSON(t *testing.T) {
 func TestRouter_V0_Scrape_Success(t *testing.T) {
 	reg := engine.NewRegistry()
 	reg.Register(engine.NewHTTPEngine())
-	router := api.NewRouter(reg, nil, nil, nil, nil)
+	router := api.NewRouter(reg, nil, nil, nil, nil, nil)
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -67,7 +67,7 @@ func TestRouter_V0_Scrape_Success(t *testing.T) {
 func TestRouter_V1_Scrape_Success(t *testing.T) {
 	reg := engine.NewRegistry()
 	reg.Register(engine.NewHTTPEngine())
-	router := api.NewRouter(reg, nil, nil, nil, nil)
+	router := api.NewRouter(reg, nil, nil, nil, nil, nil)
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -82,7 +82,7 @@ func TestRouter_V1_Scrape_Success(t *testing.T) {
 func TestRouter_V2_Scrape_Success(t *testing.T) {
 	reg := engine.NewRegistry()
 	reg.Register(engine.NewHTTPEngine())
-	router := api.NewRouter(reg, nil, nil, nil, nil)
+	router := api.NewRouter(reg, nil, nil, nil, nil, nil)
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -95,7 +95,7 @@ func TestRouter_V2_Scrape_Success(t *testing.T) {
 }
 
 func TestRouter_NotFound(t *testing.T) {
-	router := api.NewRouter(nil, nil, nil, nil, nil)
+	router := api.NewRouter(nil, nil, nil, nil, nil, nil)
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -139,7 +139,7 @@ func TestRouter_Scrape_WithMockEngine(t *testing.T) {
 
 	reg := engine.NewRegistry()
 	reg.Register(mock)
-	router := api.NewRouter(reg, nil, nil, nil, nil)
+	router := api.NewRouter(reg, nil, nil, nil, nil, nil)
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -162,7 +162,7 @@ func TestRouter_Scrape_WithMockEngine_Error(t *testing.T) {
 
 	reg := engine.NewRegistry()
 	reg.Register(mock)
-	router := api.NewRouter(reg, nil, nil, nil, nil)
+	router := api.NewRouter(reg, nil, nil, nil, nil, nil)
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -177,7 +177,7 @@ func TestRouter_Scrape_WithMockEngine_Error(t *testing.T) {
 func TestRouter_Scrape_WithHeaders(t *testing.T) {
 	reg := engine.NewRegistry()
 	reg.Register(engine.NewHTTPEngine())
-	router := api.NewRouter(reg, nil, nil, nil, nil)
+	router := api.NewRouter(reg, nil, nil, nil, nil, nil)
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -192,7 +192,7 @@ func TestRouter_Scrape_WithHeaders(t *testing.T) {
 func TestRouter_AllVersionsSupported(t *testing.T) {
 	reg := engine.NewRegistry()
 	reg.Register(engine.NewHTTPEngine())
-	router := api.NewRouter(reg, nil, nil, nil, nil)
+	router := api.NewRouter(reg, nil, nil, nil, nil, nil)
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -207,7 +207,7 @@ func TestRouter_AllVersionsSupported(t *testing.T) {
 }
 
 func TestRouter_Unauthorized_NoAPIKey(t *testing.T) {
-	router := api.NewRouter(nil, nil, nil, nil, nil)
+	router := api.NewRouter(nil, nil, nil, nil, nil, nil)
 	server := httptest.NewServer(router)
 	defer server.Close()
 

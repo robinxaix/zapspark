@@ -20,7 +20,7 @@ import (
 // ============================================================
 
 func TestIntegration_HealthCheck_ReturnsOK(t *testing.T) {
-	router := api.NewRouter(nil, nil, nil, nil, nil)
+	router := api.NewRouter(nil, nil, nil, nil, nil, nil)
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -43,7 +43,7 @@ func TestIntegration_HealthCheck_ReturnsOK(t *testing.T) {
 // ============================================================
 
 func TestIntegration_Auth_NoAPIKey_Returns401(t *testing.T) {
-	router := api.NewRouter(nil, nil, nil, nil, nil)
+	router := api.NewRouter(nil, nil, nil, nil, nil, nil)
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -59,7 +59,7 @@ func TestIntegration_Auth_InvalidAPIKey_Returns401(t *testing.T) {
 	// This test verifies that the auth middleware IS active on protected routes.
 	// With a real DB, an invalid key would return 401.
 	// With nil DB (mock mode), any key passes auth, but no-key still gets 401.
-	router := api.NewRouter(nil, nil, nil, nil, nil)
+	router := api.NewRouter(nil, nil, nil, nil, nil, nil)
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -81,7 +81,7 @@ func TestIntegration_Auth_InvalidAPIKey_Returns401(t *testing.T) {
 
 func TestIntegration_Auth_BearerAndXAPIKey_BothWork(t *testing.T) {
 	reg := testutil.NewTestRegistry()
-	router := api.NewRouter(reg, nil, nil, nil, nil)
+	router := api.NewRouter(reg, nil, nil, nil, nil, nil)
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -108,7 +108,7 @@ func TestIntegration_Auth_BearerAndXAPIKey_BothWork(t *testing.T) {
 
 func TestIntegration_Scrape_MissingURL_Returns400(t *testing.T) {
 	reg := testutil.NewTestRegistry()
-	router := api.NewRouter(reg, nil, nil, nil, nil)
+	router := api.NewRouter(reg, nil, nil, nil, nil, nil)
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -123,7 +123,7 @@ func TestIntegration_Scrape_MissingURL_Returns400(t *testing.T) {
 
 func TestIntegration_Scrape_InvalidJSON_Returns400(t *testing.T) {
 	reg := testutil.NewTestRegistry()
-	router := api.NewRouter(reg, nil, nil, nil, nil)
+	router := api.NewRouter(reg, nil, nil, nil, nil, nil)
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -141,7 +141,7 @@ func TestIntegration_Scrape_ValidURL_ReturnsContent(t *testing.T) {
 	reg := engine.NewRegistry()
 	reg.Register(mock)
 
-	router := api.NewRouter(reg, nil, nil, nil, nil)
+	router := api.NewRouter(reg, nil, nil, nil, nil, nil)
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -169,7 +169,7 @@ func TestIntegration_Scrape_EngineError_ReturnsErrorResponse(t *testing.T) {
 	reg := engine.NewRegistry()
 	reg.Register(mock)
 
-	router := api.NewRouter(reg, nil, nil, nil, nil)
+	router := api.NewRouter(reg, nil, nil, nil, nil, nil)
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -197,7 +197,7 @@ func TestIntegration_Scrape_EngineError_ReturnsErrorResponse(t *testing.T) {
 func TestIntegration_Scrape_NoEngine_ReturnsError(t *testing.T) {
 	reg := engine.NewRegistry() // Empty registry, no engines
 
-	router := api.NewRouter(reg, nil, nil, nil, nil)
+	router := api.NewRouter(reg, nil, nil, nil, nil, nil)
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -223,7 +223,7 @@ func TestIntegration_Scrape_AllVersions_ReturnSameResult(t *testing.T) {
 	reg := engine.NewRegistry()
 	reg.Register(mock)
 
-	router := api.NewRouter(reg, nil, nil, nil, nil)
+	router := api.NewRouter(reg, nil, nil, nil, nil, nil)
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -255,7 +255,7 @@ func TestIntegration_RateLimit_FreePlan_LimitsRequests(t *testing.T) {
 	reg := engine.NewRegistry()
 	reg.Register(mock)
 
-	router := api.NewRouter(reg, nil, nil, nil, nil)
+	router := api.NewRouter(reg, nil, nil, nil, nil, nil)
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -287,7 +287,7 @@ func TestIntegration_RateLimit_FreePlan_LimitsRequests(t *testing.T) {
 
 func TestIntegration_ResponseHeaders_ContentTypeJSON(t *testing.T) {
 	reg := testutil.NewTestRegistry()
-	router := api.NewRouter(reg, nil, nil, nil, nil)
+	router := api.NewRouter(reg, nil, nil, nil, nil, nil)
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -311,7 +311,7 @@ func TestIntegration_ResponseHeaders_ContentTypeJSON(t *testing.T) {
 // ============================================================
 
 func TestIntegration_NotFound_Returns404(t *testing.T) {
-	router := api.NewRouter(nil, nil, nil, nil, nil)
+	router := api.NewRouter(nil, nil, nil, nil, nil, nil)
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -327,7 +327,7 @@ func TestIntegration_NotFound_Returns404(t *testing.T) {
 // ============================================================
 
 func TestIntegration_Scrape_GetMethod_NotAllowed(t *testing.T) {
-	router := api.NewRouter(nil, nil, nil, nil, nil)
+	router := api.NewRouter(nil, nil, nil, nil, nil, nil)
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -350,7 +350,7 @@ func TestIntegration_Scrape_ConcurrentRequests_AllSucceed(t *testing.T) {
 	reg := engine.NewRegistry()
 	reg.Register(mock)
 
-	router := api.NewRouter(reg, nil, nil, nil, nil)
+	router := api.NewRouter(reg, nil, nil, nil, nil, nil)
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -404,7 +404,7 @@ func TestIntegration_Scrape_LargeContent_ReturnsComplete(t *testing.T) {
 	reg := engine.NewRegistry()
 	reg.Register(mock)
 
-	router := api.NewRouter(reg, nil, nil, nil, nil)
+	router := api.NewRouter(reg, nil, nil, nil, nil, nil)
 	server := httptest.NewServer(router)
 	defer server.Close()
 

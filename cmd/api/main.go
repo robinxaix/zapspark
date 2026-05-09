@@ -17,6 +17,7 @@ import (
 	"google.golang.org/grpc"
 	zapfetchv1 "github.com/robinxaix/zapspark/gen/go/zapfetch/v1"
 	"github.com/robinxaix/zapspark/internal/api"
+	"github.com/robinxaix/zapspark/internal/apikey"
 	"github.com/robinxaix/zapspark/internal/config"
 	"github.com/robinxaix/zapspark/internal/db"
 	"github.com/robinxaix/zapspark/internal/quota"
@@ -123,7 +124,13 @@ func main() {
 	}
 	scrapeService := api.NewScrapeService(reg, q, jobsRepo)
 
-	router := api.NewRouter(reg, database, q, qm, scrapeService)
+	// API Key manager (for admin panel key creation)
+	var keyMgr *apikey.Manager
+	if database != nil {
+		keyMgr = apikey.NewManager(database.Queries())
+	}
+
+	router := api.NewRouter(reg, database, q, qm, scrapeService, keyMgr)
 
 	// --- gRPC server ---
 	var grpcSrv *grpc.Server

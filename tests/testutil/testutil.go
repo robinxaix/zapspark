@@ -17,13 +17,13 @@ const TestAPIKey = "test-zapfetch-api-key-12345"
 // NewTestServer creates a test HTTP server with the full router
 func NewTestServer(t *testing.T, reg *engine.Registry) *httptest.Server {
 	t.Helper()
-	router := api.NewRouter(reg, nil, nil, nil, nil)
+	router := api.NewRouter(reg, nil, nil, nil, nil, nil)
 	return httptest.NewServer(router)
 }
 
 // NewTestRouter creates a chi router for testing without starting a server
 func NewTestRouter(reg *engine.Registry) http.Handler {
-	return api.NewRouter(reg, nil, nil, nil, nil)
+	return api.NewRouter(reg, nil, nil, nil, nil, nil)
 }
 
 // NewTestRegistry creates an engine registry with HTTP engine

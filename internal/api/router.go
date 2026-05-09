@@ -5,6 +5,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	chimw "github.com/go-chi/chi/v5/middleware"
+	"github.com/robinxaix/zapspark/internal/admin"
+	"github.com/robinxaix/zapspark/internal/apikey"
 	"github.com/robinxaix/zapspark/internal/db"
 	"github.com/robinxaix/zapspark/internal/middleware"
 	"github.com/robinxaix/zapspark/internal/quota"
@@ -13,17 +15,18 @@ import (
 )
 
 // NewRouter creates HTTP router with all dependencies wired
-func NewRouter(reg *engine.Registry, database *db.DB, q *queue.Queue, qm *quota.Manager, svc *ScrapeService) http.Handler {
+func NewRouter(reg *engine.Registry, database *db.DB, q *queue.Queue, qm *quota.Manager, svc *ScrapeService, keyMgr *apikey.Manager) http.Handler {
 	r := chi.NewRouter()
+
+	// Create auth middleware (needed early for security headers)
+	authMw := middleware.New(database)
 
 	// Global middleware
 	r.Use(chimw.RequestID)
 	r.Use(chimw.RealIP)
 	r.Use(chimw.Logger)
 	r.Use(chimw.Recoverer)
-
-	// Create auth middleware
-	authMw := middleware.New(database)
+	r.Use(authMw.SecurityHeaders())
 
 	// Create handlers instance
 	var jobsRepo *db.JobsRepository
@@ -93,6 +96,16 @@ func NewRouter(reg *engine.Registry, database *db.DB, q *queue.Queue, qm *quota.
 		r.Get("/team/queue-status", h.QueueStatusHandler)
 		r.Get("/team/credit-usage", h.CreditUsageHandler)
 	})
+
+	// --- Admin Routes (require admin API key) ---
+	if database != nil && keyMgr != nil {
+		adminSvc := admin.New(database, keyMgr)
+		adminMw := admin.NewAdminMiddleware(database)
+		r.Route("/v2", func(r chi.Router) {
+			r.Use(adminMw.RequireAdmin)
+			adminSvc.RegisterRoutes(r)
+		})
+	}
 
 	return r
 }
