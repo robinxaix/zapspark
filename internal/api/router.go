@@ -73,6 +73,7 @@ func NewRouter(reg *engine.Registry, database *db.DB, q *queue.Queue, qm *quota.
 		r.Get("/scrape/{jobId}", h.ScrapeStatusHandler)
 		r.Get("/crawl/{jobId}", h.CrawlStatusHandler)
 		r.Get("/crawl/{jobId}/errors", h.CrawlErrorsHandler)
+		r.Get("/crawl/active", h.CrawlActiveHandler)
 		r.Delete("/crawl/{jobId}", h.CrawlCancelHandler)
 
 		// Interact (browser session)

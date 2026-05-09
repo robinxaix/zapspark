@@ -6,16 +6,32 @@ import (
 	"sort"
 )
 
-// ScrapeRequest 抓取请求
+// ScrapeRequest 抓取请求 (Firecrawl v2 aligned)
 type ScrapeRequest struct {
 	URL             string            `json:"url"`
 	Headers         map[string]string `json:"headers,omitempty"`
 	Timeout         int               `json:"timeout,omitempty"`
 	WaitForSelector string            `json:"waitForSelector,omitempty"`
 	RemoveSelectors []string          `json:"removeSelectors,omitempty"`
+
+	// Content filtering (Firecrawl v2)
+	OnlyMainContent bool   `json:"onlyMainContent,omitempty"`
+	MaxAge          int64  `json:"maxAge,omitempty"`
+	MinAge          int64  `json:"minAge,omitempty"`
+	Location        string `json:"location,omitempty"` // geo-targeting (country code)
+	BlockAds        bool   `json:"blockAds,omitempty"`
+
+	// Browser actions (Firecrawl v2)
+	Actions []ScrapeAction `json:"actions,omitempty"`
 }
 
-// ScrapeResult 抓取结果
+// ScrapeAction represents a browser action to perform (Firecrawl v2).
+type ScrapeAction struct {
+	Type    string                 `json:"type"`
+	Options map[string]interface{} `json:"options,omitempty"`
+}
+
+// ScrapeResult 抓取结果 (Firecrawl v2 aligned)
 type ScrapeResult struct {
 	URL      string            `json:"url"`
 	HTML     string            `json:"html,omitempty"`
@@ -24,6 +40,15 @@ type ScrapeResult struct {
 	Images   []string          `json:"images,omitempty"`
 	Metadata map[string]string `json:"metadata,omitempty"`
 	Engine   string            `json:"engine,omitempty"`
+
+	// Results from browser actions (Firecrawl v2)
+	ActionsResult *ActionsResult `json:"actionsResult,omitempty"`
+}
+
+// ActionsResult holds the output of browser actions (screenshots, PDFs).
+type ActionsResult struct {
+	Screenshots []string `json:"screenshots,omitempty"`
+	Pdfs        []string `json:"pdfs,omitempty"`
 }
 
 // ScrapeEngine 抓取引擎接口

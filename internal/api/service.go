@@ -78,12 +78,42 @@ func (s *ScrapeService) Scrape(ctx context.Context, req *zapfetchv1.ScrapeReques
 		removeSelectors = []string{}
 	}
 
+	// Firecrawl v2: block ads by appending common ad/consent selectors.
+	if req.BlockAds {
+		adSelectors := []string{
+			"[id*='ad']", "[class*='ad']", "[id*='banner']",
+			"[class*='banner']", "[id*='cookie']", "[class*='cookie']",
+			"[id*='consent']", "[class*='consent']",
+			"[id*='popup']", "[class*='popup']",
+			"[id*='modal']", "[class*='modal']",
+		}
+		removeSelectors = append(removeSelectors, adSelectors...)
+	}
+
+	// Location for geo-targeting.
+	location := ""
+	if req.Location != nil {
+		location = req.Location.Country
+	}
+
+	// Actions for browser operations.
+	var actions []engine.ScrapeAction
+	for _, a := range req.Actions {
+		actions = append(actions, protoActionToEngine(a))
+	}
+
 	result, err := s.registry.Scrape(ctx, &engine.ScrapeRequest{
 		URL:             url,
 		Headers:         h,
 		Timeout:         timeout,
 		WaitForSelector: waitFor,
 		RemoveSelectors: removeSelectors,
+		OnlyMainContent: req.OnlyCleanContent,
+		MaxAge:          req.MaxAge,
+		MinAge:          req.MinAge,
+		Location:        location,
+		BlockAds:        req.BlockAds,
+		Actions:         actions,
 	})
 	if err != nil {
 		return &zapfetchv1.ScrapeResponse{
@@ -159,7 +189,13 @@ func (s *ScrapeService) Scrape(ctx context.Context, req *zapfetchv1.ScrapeReques
 		resp.Metadata.Description = desc
 	}
 
-	_ = req // suppress unused warning for now
+	// Wire ActionsResult from engine to proto response.
+	if result.ActionsResult != nil {
+		resp.ActionsResult = &zapfetchv1.ActionsResult{
+			Screenshots: result.ActionsResult.Screenshots,
+			Pdfs:        result.ActionsResult.Pdfs,
+		}
+	}
 
 	return resp, nil
 }
@@ -174,6 +210,34 @@ func hasFormat(ft zapfetchv1.FormatType, formats []*zapfetchv1.Format) bool {
 		}
 	}
 	return false
+}
+
+// protoActionToEngine converts a proto Action (oneof) to an engine ScrapeAction.
+func protoActionToEngine(a *zapfetchv1.Action) engine.ScrapeAction {
+	sa := engine.ScrapeAction{}
+	if a == nil {
+		return sa
+	}
+	if w := a.GetWait(); w != nil {
+		sa.Type = "wait"
+	} else if s := a.GetScreenshot(); s != nil {
+		sa.Type = "screenshot"
+	} else if c := a.GetClick(); c != nil {
+		sa.Type = "click"
+	} else if wr := a.GetWrite(); wr != nil {
+		sa.Type = "write"
+	} else if p := a.GetPress(); p != nil {
+		sa.Type = "press"
+	} else if sc := a.GetScroll(); sc != nil {
+		sa.Type = "scroll"
+	} else if sc2 := a.GetScrape(); sc2 != nil {
+		sa.Type = "scrape"
+	} else if ej := a.GetExecuteJavascript(); ej != nil {
+		sa.Type = "execute_javascript"
+	} else if pdf := a.GetPdf(); pdf != nil {
+		sa.Type = "pdf"
+	}
+	return sa
 }
 
 func stripHTML(html string) string {
@@ -446,6 +510,54 @@ type crawlErrorEntry struct {
 	Status  string `json:"status"`
 	Attempt int    `json:"attempt"`
 }
+
+// crawlActiveEntry represents an active crawl job.
+type crawlActiveEntry struct {
+	ID            string   `json:"id"`
+	URL           string   `json:"url"`
+	Status        string   `json:"status"`
+	PagesFound    int      `json:"pagesFound"`
+	PagesScraped  int      `json:"pagesScraped"`
+	PagesPending  int      `json:"pagesPending"`
+	CreatedAt     string   `json:"createdAt"`
+	LastActivity  string   `json:"lastActivity"`
+}
+
+// CrawlActive returns currently active crawl jobs.
+func (s *ScrapeService) CrawlActive(ctx context.Context) ([]crawlActiveEntry, error) {
+	if s.jobs == nil {
+		return nil, fmt.Errorf("job store not available")
+	}
+
+	jobs, err := s.jobs.GetActiveCrawlJobs(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	var active []crawlActiveEntry
+	for _, j := range jobs {
+		idStr := ""
+		if j.ID.Valid {
+			uid, err := uuid.FromBytes(j.ID.Bytes[:])
+			if err == nil {
+				idStr = uid.String()
+			}
+		}
+		active = append(active, crawlActiveEntry{
+			ID:     idStr,
+			URL:    j.Url.String,
+			Status: j.Status,
+			// Fields below from options JSON if available
+			PagesFound:   0,
+			PagesScraped: 0,
+			PagesPending: 1,
+			CreatedAt:    j.CreatedAt.Time.Format(time.RFC3339),
+			LastActivity: j.UpdatedAt.Time.Format(time.RFC3339),
+		})
+	}
+	return active, nil
+}
+
 func (s *ScrapeService) Crawl(ctx context.Context, url string, opts CrawlOptions, teamID string) (string, error) {
 	if teamID == "" {
 		teamID = zeroTeamID

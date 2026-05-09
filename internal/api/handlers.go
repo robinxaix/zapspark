@@ -1091,7 +1091,31 @@ func (h *Handlers) CrawlErrorsHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 // ==========================================================================
-// 18. ActivityHandler — recent API activity log (Firecrawl v2)
+// 18. CrawlActiveHandler — list active crawl jobs (Firecrawl v2)
+// ==========================================================================
+
+func (h *Handlers) CrawlActiveHandler(w http.ResponseWriter, r *http.Request) {
+	active, err := h.Svc.CrawlActive(r.Context())
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]interface{}{
+			"success": false, "error": err.Error(),
+		})
+		return
+	}
+
+	if active == nil {
+		active = []crawlActiveEntry{}
+	}
+
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success":  true,
+		"sessions": active,
+		"total":    len(active),
+	})
+}
+
+// ==========================================================================
+// 19. ActivityHandler — recent API activity log (Firecrawl v2)
 // ==========================================================================
 
 func (h *Handlers) ActivityHandler(w http.ResponseWriter, r *http.Request) {
