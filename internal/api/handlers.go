@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bytedance/sonic"
 	"github.com/go-chi/chi/v5"
 	"github.com/robinxaix/zapspark/internal/db"
 	"github.com/robinxaix/zapspark/internal/middleware"
@@ -49,7 +50,7 @@ type ErrInfo struct {
 func writeErr(w http.ResponseWriter, status int, code, msg string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	sonic.ConfigDefault.NewEncoder(w).Encode(map[string]interface{}{
 		"success": false,
 		"error":   ErrInfo{Code: code, Message: msg},
 	})
@@ -58,7 +59,7 @@ func writeErr(w http.ResponseWriter, status int, code, msg string) {
 func writeJSON(w http.ResponseWriter, status int, v interface{}) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(v)
+	sonic.ConfigDefault.NewEncoder(w).Encode(v)
 }
 
 func getTeam(r *http.Request) *middleware.TeamInfo {
@@ -91,7 +92,7 @@ type mapEntry struct {
 
 func (h *Handlers) MapHandler(w http.ResponseWriter, r *http.Request) {
 	var req mapReq
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := sonic.ConfigDefault.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, http.StatusBadRequest, "INVALID_REQUEST", "invalid JSON body")
 		return
 	}
@@ -149,7 +150,7 @@ type extractReq struct {
 
 func (h *Handlers) ExtractHandler(w http.ResponseWriter, r *http.Request) {
 	var req extractReq
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := sonic.ConfigDefault.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, http.StatusBadRequest, "INVALID_REQUEST", "invalid JSON body")
 		return
 	}
@@ -215,7 +216,7 @@ type searchResult struct {
 
 func (h *Handlers) SearchHandler(w http.ResponseWriter, r *http.Request) {
 	var req searchReq
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := sonic.ConfigDefault.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, http.StatusBadRequest, "INVALID_REQUEST", "invalid JSON body")
 		return
 	}
@@ -279,7 +280,7 @@ type batchResult struct {
 
 func (h *Handlers) BatchScrapeHandler(w http.ResponseWriter, r *http.Request) {
 	var req batchReq
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := sonic.ConfigDefault.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, http.StatusBadRequest, "INVALID_REQUEST", "invalid JSON body")
 		return
 	}
@@ -381,7 +382,7 @@ type crawlReq struct {
 
 func (h *Handlers) CrawlHandler(w http.ResponseWriter, r *http.Request) {
 	var req crawlReq
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := sonic.ConfigDefault.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, http.StatusBadRequest, "INVALID_REQUEST", "invalid JSON body")
 		return
 	}
@@ -517,7 +518,7 @@ func (h *Handlers) ScrapeStatusHandler(w http.ResponseWriter, r *http.Request) {
 
 	var result map[string]interface{}
 	if len(job.Result) > 0 {
-		_ = json.Unmarshal(job.Result, &result)
+		_ = sonic.Unmarshal(job.Result, &result)
 	}
 	errStr := ""
 	if job.Error.Valid {
@@ -564,7 +565,7 @@ func (h *Handlers) CrawlStatusHandler(w http.ResponseWriter, r *http.Request) {
 
 	var result map[string]interface{}
 	if len(job.Result) > 0 {
-		_ = json.Unmarshal(job.Result, &result)
+		_ = sonic.Unmarshal(job.Result, &result)
 	}
 	errStr := ""
 	if job.Error.Valid {
@@ -730,7 +731,7 @@ func (h *Handlers) InteractHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req InteractRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := sonic.ConfigDefault.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, http.StatusBadRequest, "INVALID_JSON", err.Error())
 		return
 	}
@@ -884,7 +885,7 @@ func extractJSONLD(html string) []map[string]interface{} {
 		}
 		raw := strings.TrimSpace(search[contentStart : contentStart+scriptEnd])
 		var data map[string]interface{}
-		if json.Unmarshal([]byte(raw), &data) == nil {
+		if sonic.Unmarshal([]byte(raw), &data) == nil {
 			results = append(results, data)
 		}
 		search = search[contentStart+scriptEnd:]
@@ -1174,7 +1175,7 @@ func (h *Handlers) ParseHandler(w http.ResponseWriter, r *http.Request) {
 	// Parse options from the "options" form field (JSON).
 	var opts parseOptions
 	if rawOpts := r.FormValue("options"); rawOpts != "" {
-		if err := json.Unmarshal([]byte(rawOpts), &opts); err != nil {
+		if err := sonic.Unmarshal([]byte(rawOpts), &opts); err != nil {
 			writeErr(w, http.StatusBadRequest, "PARSE_FAILED", "invalid options JSON: "+err.Error())
 			return
 		}

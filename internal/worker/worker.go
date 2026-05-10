@@ -2,12 +2,12 @@ package worker
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"sync"
 	"time"
 
+	"github.com/bytedance/sonic"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/robinxaix/zapspark/internal/db"
@@ -282,7 +282,7 @@ func (w *Worker) completeJob(ctx context.Context, qJob *queue.Job, result *Scrap
 			// 将结果序列化为 JSON
 			var resultBytes []byte
 			if result != nil {
-				resultBytes, _ = json.Marshal(result)
+				resultBytes, _ = sonic.Marshal(result)
 			}
 			_, err = w.cfg.DB.Queries().CompleteJob(ctx, gen.CompleteJobParams{
 				ID:     pgtype.UUID{Bytes: jobID, Valid: true},
