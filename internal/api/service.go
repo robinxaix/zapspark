@@ -607,7 +607,7 @@ func (s *ScrapeService) Crawl(ctx context.Context, url string, opts CrawlOptions
 				"timeout_ms":             opts.TimeoutMs,
 				"wait_for":               opts.WaitFor,
 				"scrape_options":         string(opts.ScrapeOptions),
-				"webhook_url":            opts.Webhook,
+				"webhook":                webhookPayload(opts.Webhook),
 				"prompt":                 opts.Prompt,
 				// Deprecated — for backward compat with older workers
 				"include_patterns":       opts.IncludePaths,
@@ -659,6 +659,18 @@ type WebhookConfig struct {
 	URL     string            `json:"url"`
 	Headers map[string]string `json:"headers,omitempty"`
 	Events  []string          `json:"events,omitempty"`
+}
+
+// webhookPayload converts a WebhookConfig to a map for embedding in job payloads.
+func webhookPayload(cfg *WebhookConfig) map[string]interface{} {
+	if cfg == nil {
+		return nil
+	}
+	return map[string]interface{}{
+		"url":     cfg.URL,
+		"headers": cfg.Headers,
+		"events":  cfg.Events,
+	}
 }
 
 // MapSite discovers URLs from a sitemap.

@@ -14,6 +14,7 @@ import (
 	"github.com/robinxaix/zapspark/internal/db/gen"
 	"github.com/robinxaix/zapspark/internal/queue"
 	"github.com/robinxaix/zapspark/internal/scrape/engine"
+	wh "github.com/robinxaix/zapspark/internal/webhook"
 )
 
 // Config Worker 配置
@@ -27,6 +28,7 @@ type Config struct {
 	RetryDelay time.Duration    // 重试延迟
 	ConsumerID string           // 消费者 ID
 	Logger     *slog.Logger     // 日志实例
+	Webhook    *wh.Dispatcher   // Webhook 回调调度器
 }
 
 // Worker 任务处理器
@@ -37,6 +39,7 @@ type Worker struct {
 	stopCh  chan struct{}
 	stopped bool
 	mu      sync.Mutex
+	webhook *wh.Dispatcher
 }
 
 // New 创建 Worker
@@ -61,9 +64,10 @@ func New(cfg Config) *Worker {
 	}
 
 	return &Worker{
-		cfg:    cfg,
-		logger: cfg.Logger.With("worker", cfg.ConsumerID),
-		stopCh: make(chan struct{}),
+		cfg:     cfg,
+		logger:  cfg.Logger.With("worker", cfg.ConsumerID),
+		stopCh:  make(chan struct{}),
+		webhook: cfg.Webhook,
 	}
 }
 
@@ -269,26 +273,29 @@ func (w *Worker) completeJob(ctx context.Context, qJob *queue.Job, result *Scrap
 	}
 
 	// 更新数据库状态
-	if w.cfg.DB != nil {
-		jobIDStr, _ := qJob.Payload["job_id"].(string)
-		if jobIDStr != "" {
-			jobID, err := uuid.Parse(jobIDStr)
-			if err == nil {
-				// 将结果序列化为 JSON
-				var resultBytes []byte
-				if result != nil {
-					resultBytes, _ = json.Marshal(result)
-				}
-				_, err = w.cfg.DB.Queries().CompleteJob(ctx, gen.CompleteJobParams{
-					ID:     pgtype.UUID{Bytes: jobID, Valid: true},
-					Result: resultBytes,
-				})
-				if err != nil {
-					log.Error("failed to complete job in database", "error", err)
-				}
+	url, _ := qJob.Payload["url"].(string)
+	teamID, _ := qJob.Payload["team_id"].(string)
+	jobIDStr, _ := qJob.Payload["job_id"].(string)
+	if w.cfg.DB != nil && jobIDStr != "" {
+		jobID, err := uuid.Parse(jobIDStr)
+		if err == nil {
+			// 将结果序列化为 JSON
+			var resultBytes []byte
+			if result != nil {
+				resultBytes, _ = json.Marshal(result)
+			}
+			_, err = w.cfg.DB.Queries().CompleteJob(ctx, gen.CompleteJobParams{
+				ID:     pgtype.UUID{Bytes: jobID, Valid: true},
+				Result: resultBytes,
+			})
+			if err != nil {
+				log.Error("failed to complete job in database", "error", err)
 			}
 		}
 	}
+
+	// 触发 webhook 回调
+	w.fireWebhook(qJob, wh.EventCompleted, result, "", url, teamID, jobIDStr)
 
 	log.Info("job completed", "stream_id", qJob.StreamID)
 }
@@ -327,21 +334,120 @@ func (w *Worker) failJob(ctx context.Context, qJob *queue.Job, jobErr error) {
 	}
 
 	// 更新数据库状态
-	if w.cfg.DB != nil {
-		jobIDStr, _ := qJob.Payload["job_id"].(string)
-		if jobIDStr != "" {
-			jobID, err := uuid.Parse(jobIDStr)
-			if err == nil {
-				_, err = w.cfg.DB.Queries().FailJob(ctx, gen.FailJobParams{
-					ID:    pgtype.UUID{Bytes: jobID, Valid: true},
-					Error: pgtype.Text{String: jobErr.Error(), Valid: true},
-				})
-				if err != nil {
-					log.Error("failed to mark job as failed in database", "error", err)
-				}
+	url, _ := qJob.Payload["url"].(string)
+	teamID, _ := qJob.Payload["team_id"].(string)
+	jobIDStr, _ := qJob.Payload["job_id"].(string)
+	errStr := jobErr.Error()
+	if w.cfg.DB != nil && jobIDStr != "" {
+		jobID, err := uuid.Parse(jobIDStr)
+		if err == nil {
+			_, err = w.cfg.DB.Queries().FailJob(ctx, gen.FailJobParams{
+				ID:    pgtype.UUID{Bytes: jobID, Valid: true},
+				Error: pgtype.Text{String: errStr, Valid: true},
+			})
+			if err != nil {
+				log.Error("failed to mark job as failed in database", "error", err)
 			}
 		}
 	}
 
+	// 触发 webhook 回调
+	w.fireWebhook(qJob, wh.EventFailed, nil, errStr, url, teamID, jobIDStr)
+
 	log.Error("job failed permanently", "error", jobErr, "attempts", qJob.Attempts)
+}
+
+// fireWebhook extracts webhook config from the job payload and sends an async
+// callback if a webhook URL is configured and the event type is subscribed.
+func (w *Worker) fireWebhook(qJob *queue.Job, event string, result *ScrapeResult, errMsg string, url string, teamID string, jobIDStr string) {
+	if w.webhook == nil {
+		return
+	}
+
+	whURL, whHeaders, whEvents, whMetadata := extractWebhookConfig(qJob.Payload)
+	if whURL == "" {
+		return
+	}
+
+	if !wh.ShouldFire(whEvents, event) {
+		return
+	}
+
+	payload := wh.Payload{
+		Event:     event,
+		JobID:     jobIDStr,
+		JobType:   qJob.Type,
+		TeamID:    teamID,
+		URL:       url,
+		Timestamp: time.Now().UTC().Format(time.RFC3339),
+		Metadata:  whMetadata,
+	}
+
+	switch event {
+	case wh.EventCompleted:
+		payload.Status = "completed"
+		payload.Data = result
+	case wh.EventFailed:
+		payload.Status = "failed"
+		payload.Error = errMsg
+	}
+
+	w.webhook.SendAsync(whURL, whHeaders, payload)
+}
+
+// extractWebhookConfig reads webhook URL, headers, subscribed events and
+// metadata from the job payload. Supports two payload shapes:
+//   - Flat keys: "webhook_url", "webhook_headers", "webhook_events"
+//   - Nested object: "webhook" → {url, headers, events, metadata}
+func extractWebhookConfig(payload map[string]interface{}) (url string, headers map[string]string, events []string, metadata map[string]string) {
+	// Nested object shape (preferred — matches proto Webhook message).
+	if whObj, ok := payload["webhook"].(map[string]interface{}); ok {
+		url, _ = whObj["url"].(string)
+		headers = stringMap(whObj["headers"])
+		metadata = stringMap(whObj["metadata"])
+		events = stringSlice(whObj["events"])
+		return
+	}
+
+	// Flat keys (legacy / simpler shape).
+	url, _ = payload["webhook_url"].(string)
+	headers = stringMap(payload["webhook_headers"])
+	events = stringSlice(payload["webhook_events"])
+	metadata = stringMap(payload["webhook_metadata"])
+	return
+}
+
+func stringMap(v interface{}) map[string]string {
+	m, ok := v.(map[string]interface{})
+	if !ok {
+		// Try typed map
+		if tm, ok := v.(map[string]string); ok {
+			return tm
+		}
+		return nil
+	}
+	out := make(map[string]string, len(m))
+	for k, vv := range m {
+		if s, ok := vv.(string); ok {
+			out[k] = s
+		}
+	}
+	return out
+}
+
+func stringSlice(v interface{}) []string {
+	sl, ok := v.([]interface{})
+	if !ok {
+		if ss, ok := v.([]string); ok {
+			return ss
+		}
+		return nil
+	}
+	out := make([]string, 0, len(sl))
+	for _, vv := range sl {
+		if s, ok := vv.(string); ok {
+			out = append(out, s)
+		}
+	}
+	return out
 }
