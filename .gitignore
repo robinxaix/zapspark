@@ -40,4 +40,4 @@ go.work.sum
 bin/
 docs/
 tmp/
-admin-seed
+/admin-seed
