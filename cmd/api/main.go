@@ -45,13 +45,19 @@ func main() {
 		"env", os.Getenv("ENVIRONMENT"),
 	)
 
-	database, err := db.New(context.Background(), cfg.Database.URL)
+	database, err := db.NewWithPoolConfig(context.Background(), cfg.Database.URL, cfg.Database.ToPoolConfig())
 	if err != nil {
 		slog.Warn("failed to connect to database, running without DB", "error", err)
 		database = nil
 	} else {
 		defer database.Close()
-		slog.Info("database connected")
+		poolCfg := cfg.Database.ToPoolConfig()
+		slog.Info("database connected",
+			"max_conns", poolCfg.MaxConns,
+			"min_conns", poolCfg.MinConns,
+			"max_conn_lifetime", poolCfg.MaxConnLifetime,
+			"health_check_period", poolCfg.HealthCheckPeriod,
+		)
 	}
 
 	var q *queue.Queue

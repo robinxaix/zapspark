@@ -96,6 +96,7 @@ func NewRouter(reg *engine.Registry, database *db.DB, q *queue.Queue, qm *quota.
 		// Team
 		r.Get("/team/queue-status", h.QueueStatusHandler)
 		r.Get("/team/credit-usage", h.CreditUsageHandler)
+		r.Get("/team/db-stats", h.DbStatsHandler)
 	})
 
 	// --- Admin Routes (require admin API key) ---

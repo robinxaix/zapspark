@@ -1211,3 +1211,16 @@ func (h *Handlers) ParseHandler(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusOK, resp)
 }
+
+// DbStatsHandler returns runtime database pool statistics.
+func (h *Handlers) DbStatsHandler(w http.ResponseWriter, r *http.Request) {
+	if h.DB == nil {
+		http.Error(w, `{"error":"database_not_initialized"}`, http.StatusServiceUnavailable)
+		return
+	}
+	stats := h.DB.PoolStats()
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"status": "ok",
+		"pool":   stats,
+	})
+}

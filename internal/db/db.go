@@ -21,15 +21,18 @@ type PoolConfig struct {
 	MinConns        int32
 	MaxConnLifetime time.Duration
 	MaxConnIdleTime time.Duration
+	HealthCheckPeriod time.Duration
 }
 
-// DefaultPoolConfig returns sensible defaults.
+// DefaultPoolConfig returns sensible defaults for web scraping workload.
+// Higher MaxConns to handle concurrent scrape workers.
 func DefaultPoolConfig() PoolConfig {
 	return PoolConfig{
-		MaxConns:        20,
-		MinConns:        2,
+		MaxConns:        50, // 50 concurrent connections for scrape workers
+		MinConns:        5,  // maintain 5 idle connections
 		MaxConnLifetime: 1 * time.Hour,
 		MaxConnIdleTime: 30 * time.Minute,
+		HealthCheckPeriod: 1 * time.Minute,
 	}
 }
 
@@ -53,6 +56,7 @@ func NewWithPoolConfig(ctx context.Context, connString string, cfg PoolConfig) (
 	pgCfg.MinConns = cfg.MinConns
 	pgCfg.MaxConnLifetime = cfg.MaxConnLifetime
 	pgCfg.MaxConnIdleTime = cfg.MaxConnIdleTime
+	pgCfg.HealthCheckPeriod = cfg.HealthCheckPeriod
 
 	pool, err := pgxpool.NewWithConfig(ctx, pgCfg)
 	if err != nil {
@@ -81,6 +85,25 @@ func (db *DB) Close() {
 // Pool 返回连接池
 func (db *DB) Pool() *pgxpool.Pool {
 	return db.pool
+}
+
+// PoolStats returns runtime pool statistics for monitoring.
+func (db *DB) PoolStats() map[string]interface{} {
+	if db.pool == nil {
+		return map[string]interface{}{"error": "pool not initialized"}
+	}
+	s := db.pool.Stat()
+	return map[string]interface{}{
+		"total_conns":      s.TotalConns(),
+		"acquired_conns":   s.AcquiredConns(),
+		"idle_conns":       s.IdleConns(),
+		"constructing":     s.ConstructingConns(),
+		"max_conns":        s.MaxConns(),
+		"acquire_count":    s.AcquireCount(),
+		"acquire_duration": s.AcquireDuration().Milliseconds(),
+		"empty_acquire":    s.EmptyAcquireCount(),
+		"canceled_acquire": s.CanceledAcquireCount(),
+	}
 }
 
 // Queries 返回查询接口

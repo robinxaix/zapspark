@@ -2,11 +2,13 @@ package config
 
 import (
 	"strings"
+	"time"
 
 	"github.com/knadh/koanf"
 	"github.com/knadh/koanf/parsers/yaml"
 	"github.com/knadh/koanf/providers/env"
 	"github.com/knadh/koanf/providers/file"
+	"github.com/robinxaix/zapspark/internal/db"
 )
 
 type Config struct {
@@ -32,6 +34,7 @@ type DatabaseConfig struct {
 	MinConns         int32  `koanf:"min_conns"`
 	MaxConnLifetime  string `koanf:"max_conn_lifetime"`
 	MaxConnIdleTime  string `koanf:"max_conn_idle_time"`
+	HealthCheckPeriod string `koanf:"health_check_period"`
 	Host             string `koanf:"host"`
 	Port             int    `koanf:"port"`
 }
@@ -114,10 +117,11 @@ func Load(path string) (*Config, error) {
 	k.Set("worker.retry_delay", 10) // 秒
 
 	// Database pool defaults
-	k.Set("database.max_conns", 20)
-	k.Set("database.min_conns", 2)
+	k.Set("database.max_conns", 50)   // Higher default for web scraping concurrency
+	k.Set("database.min_conns", 5)
 	k.Set("database.max_conn_lifetime", "1h")
 	k.Set("database.max_conn_idle_time", "30m")
+	k.Set("database.health_check_period", "1m")
 
 	// Scrape 默认值
 	k.Set("scrape.user_agent", "Zapfetch/1.0 (+https://zapfetch.dev)")
@@ -149,4 +153,37 @@ func Load(path string) (*Config, error) {
 	}
 
 	return &cfg, nil
+}
+
+// parseDuration parses a duration string, defaulting to dflt on error.
+func parseDuration(s string, dflt time.Duration) time.Duration {
+	if s == "" {
+		return dflt
+	}
+	d, err := time.ParseDuration(s)
+	if err != nil {
+		return dflt
+	}
+	return d
+}
+
+// ToPoolConfig converts the database config to a db.PoolConfig.
+func (d *DatabaseConfig) ToPoolConfig() db.PoolConfig {
+	cfg := db.DefaultPoolConfig()
+	if d.MaxConns > 0 {
+		cfg.MaxConns = d.MaxConns
+	}
+	if d.MinConns > 0 {
+		cfg.MinConns = d.MinConns
+	}
+	if d.MaxConnLifetime != "" {
+		cfg.MaxConnLifetime = parseDuration(d.MaxConnLifetime, cfg.MaxConnLifetime)
+	}
+	if d.MaxConnIdleTime != "" {
+		cfg.MaxConnIdleTime = parseDuration(d.MaxConnIdleTime, cfg.MaxConnIdleTime)
+	}
+	if d.HealthCheckPeriod != "" {
+		cfg.HealthCheckPeriod = parseDuration(d.HealthCheckPeriod, cfg.HealthCheckPeriod)
+	}
+	return cfg
 }
