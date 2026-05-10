@@ -3,11 +3,13 @@ package webhook
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"time"
+
+	"github.com/bytedance/sonic"
 )
 
 // Config controls retry behavior and timeouts.
@@ -48,7 +50,18 @@ func New(cfg Config, logger *slog.Logger) *Dispatcher {
 		logger = slog.Default()
 	}
 	return &Dispatcher{
-		client: &http.Client{Timeout: cfg.Timeout},
+		client: &http.Client{
+			Transport: &http.Transport{
+				DialContext: (&net.Dialer{
+					Timeout:   30 * time.Second,
+					KeepAlive: 30 * time.Second,
+				}).DialContext,
+				MaxIdleConns:        100,
+				MaxIdleConnsPerHost: 20,
+				IdleConnTimeout:     90 * time.Second,
+			},
+			Timeout: cfg.Timeout,
+		},
 		cfg:    cfg,
 		logger: logger,
 	}
@@ -94,7 +107,7 @@ func ShouldFire(subscribed []string, event string) bool {
 // It is a synchronous blocking call — callers should run it in a goroutine
 // if they don't want to block the worker loop.
 func (d *Dispatcher) Send(ctx context.Context, url string, headers map[string]string, payload Payload) error {
-	body, err := json.Marshal(payload)
+	body, err := sonic.Marshal(payload)
 	if err != nil {
 		return fmt.Errorf("marshal webhook payload: %w", err)
 	}

@@ -1,9 +1,9 @@
 package api
 
 import (
-	"encoding/json"
 	"net/http"
 
+	"github.com/bytedance/sonic"
 	zapfetchv1 "github.com/robinxaix/zapspark/gen/go/zapfetch/v1"
 	"github.com/robinxaix/zapspark/internal/quota"
 )
@@ -24,7 +24,7 @@ type ScrapeRequest struct {
 // ScrapeHandler handles single-URL scrape requests for v0/v1/v2.
 func (h *Handlers) ScrapeHandler(w http.ResponseWriter, r *http.Request) {
 	var req ScrapeRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := sonic.ConfigDefault.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, http.StatusBadRequest, "INVALID_REQUEST", "invalid JSON body")
 		return
 	}

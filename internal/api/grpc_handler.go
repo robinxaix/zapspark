@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/bytedance/sonic"
 	zapfetchv1 "github.com/robinxaix/zapspark/gen/go/zapfetch/v1"
 	"github.com/robinxaix/zapspark/internal/scrape/engine"
 	"google.golang.org/grpc/codes"
@@ -88,7 +89,7 @@ func (h *GrpcHandler) GetScrapeJob(ctx context.Context, req *zapfetchv1.GetScrap
 	}
 	if len(job.Result) > 0 && s == zapfetchv1.JobState_JOB_STATE_COMPLETED {
 		var scrapeResult zapfetchv1.ScrapeResponse
-		if err := json.Unmarshal(job.Result, &scrapeResult); err == nil {
+		if err := sonic.Unmarshal(job.Result, &scrapeResult); err == nil {
 			resp.Result = &scrapeResult
 		}
 	}
@@ -136,7 +137,7 @@ func (h *GrpcHandler) GetBatchScrapeJob(ctx context.Context, req *zapfetchv1.Get
 	var batchOpts struct {
 		Urls []string `json:"urls"`
 	}
-	if err := json.Unmarshal(job.Options, &batchOpts); err == nil {
+	if err := sonic.Unmarshal(job.Options, &batchOpts); err == nil {
 		urls = batchOpts.Urls
 	}
 
@@ -158,7 +159,7 @@ func (h *GrpcHandler) GetBatchScrapeJob(ctx context.Context, req *zapfetchv1.Get
 
 	if s == zapfetchv1.JobState_JOB_STATE_COMPLETED && len(job.Result) > 0 {
 		var storedResults []*zapfetchv1.ScrapeResponse
-		if json.Unmarshal(job.Result, &storedResults) == nil {
+		if sonic.Unmarshal(job.Result, &storedResults) == nil {
 			resp.Results = storedResults
 		}
 	}
@@ -202,7 +203,7 @@ func (h *GrpcHandler) Crawl(ctx context.Context, req *zapfetchv1.CrawlRequest) (
 			waitFor = fmt.Sprintf("@wait:%dms", req.ScrapeOptions.WaitFor)
 		}
 		// Marshal scrape_options for queue payload
-		b, _ := json.Marshal(req.ScrapeOptions)
+		b, _ := sonic.Marshal(req.ScrapeOptions)
 		scrapeOptsJSON = json.RawMessage(b)
 	}
 
@@ -283,7 +284,7 @@ func (h *GrpcHandler) GetCrawlJob(ctx context.Context, req *zapfetchv1.GetCrawlJ
 		var opts struct {
 			MaxPages int32 `json:"max_pages"`
 		}
-		if json.Unmarshal(job.Options, &opts) == nil {
+		if sonic.Unmarshal(job.Options, &opts) == nil {
 			totalPages = opts.MaxPages
 		}
 	}
@@ -299,7 +300,7 @@ func (h *GrpcHandler) GetCrawlJob(ctx context.Context, req *zapfetchv1.GetCrawlJ
 
 	if s == zapfetchv1.JobState_JOB_STATE_COMPLETED && len(job.Result) > 0 {
 		var results []*zapfetchv1.ScrapeResponse
-		if json.Unmarshal(job.Result, &results) == nil {
+		if sonic.Unmarshal(job.Result, &results) == nil {
 			resp.Results = results
 		}
 	}
@@ -395,7 +396,7 @@ func (h *GrpcHandler) Extract(ctx context.Context, req *zapfetchv1.ExtractReques
 
 	results := make([]*zapfetchv1.ExtractResult, 0, len(payloads))
 	for _, p := range payloads {
-		data, _ := json.Marshal(p)
+		data, _ := sonic.Marshal(p)
 		results = append(results, &zapfetchv1.ExtractResult{
 			Url:  p.URL,
 			Data: string(data),

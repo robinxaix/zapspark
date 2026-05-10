@@ -1,9 +1,9 @@
 package admin
 
 import (
-	"encoding/json"
 	"net/http"
 
+	"github.com/bytedance/sonic"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -36,7 +36,7 @@ func (s *AdminService) RegisterRoutes(r chi.Router) {
 func writeJSON(w http.ResponseWriter, status int, data interface{}) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(data)
+	sonic.ConfigDefault.NewEncoder(w).Encode(data)
 }
 
 // writeError sends a JSON error response.
@@ -78,7 +78,7 @@ type createTeamReq struct {
 
 func (s *AdminService) handleCreateTeam(w http.ResponseWriter, r *http.Request) {
 	var req createTeamReq
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := sonic.ConfigDefault.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
 		return
 	}
@@ -130,7 +130,7 @@ type updateTeamReq struct {
 func (s *AdminService) handleUpdateTeam(w http.ResponseWriter, r *http.Request) {
 	teamID := chi.URLParam(r, "teamId")
 	var req updateTeamReq
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := sonic.ConfigDefault.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
 		return
 	}
@@ -172,7 +172,7 @@ type createKeyReq struct {
 
 func (s *AdminService) handleCreateKey(w http.ResponseWriter, r *http.Request) {
 	var req createKeyReq
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := sonic.ConfigDefault.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
 		return
 	}

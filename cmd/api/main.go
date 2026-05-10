@@ -66,10 +66,18 @@ func main() {
 			}
 		}
 		if addr != "" {
-			redisCli := redis.NewClient(&redis.Options{
-				Addr:     addr,
-				PoolSize: cfg.Redis.PoolSize,
-			})
+			poolSize := cfg.Redis.PoolSize
+		if poolSize == 0 {
+			poolSize = 100
+		}
+		redisCli := redis.NewClient(&redis.Options{
+			Addr:         addr,
+			PoolSize:     poolSize,
+			MinIdleConns: 10,
+			MaxRetries:   3,
+			ReadTimeout:  3 * time.Second,
+			WriteTimeout: 3 * time.Second,
+		})
 			if err := redisCli.Ping(context.Background()).Err(); err != nil {
 				slog.Warn("redis unavailable, queue disabled", "error", err)
 				redisCli.Close()

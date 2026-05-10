@@ -26,6 +26,7 @@ func NewRouter(reg *engine.Registry, database *db.DB, q *queue.Queue, qm *quota.
 	r.Use(chimw.RealIP)
 	r.Use(chimw.Logger)
 	r.Use(chimw.Recoverer)
+	r.Use(chimw.Compress(5)) // gzip response compression
 	r.Use(authMw.SecurityHeaders())
 
 	// Create handlers instance

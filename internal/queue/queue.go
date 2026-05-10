@@ -2,10 +2,10 @@ package queue
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"time"
 
+	"github.com/bytedance/sonic"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -60,7 +60,7 @@ func (q *Queue) Enqueue(ctx context.Context, job *Job) (string, error) {
 	}
 	job.CreatedAt = time.Now()
 
-	data, err := json.Marshal(job)
+	data, err := sonic.Marshal(job)
 	if err != nil {
 		return "", err
 	}
@@ -111,7 +111,7 @@ func (q *Queue) Dequeue(ctx context.Context, consumer string, count int64, block
 	for _, stream := range streams {
 		for _, msg := range stream.Messages {
 			var job Job
-			if err := json.Unmarshal([]byte(msg.Values["data"].(string)), &job); err != nil {
+			if err := sonic.Unmarshal([]byte(msg.Values["data"].(string)), &job); err != nil {
 				continue
 			}
 			job.StreamID = msg.ID

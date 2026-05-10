@@ -2,13 +2,13 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"flag"
 	"fmt"
 	"log/slog"
 	"os"
 	"time"
 
+	"github.com/bytedance/sonic"
 	"github.com/robinxaix/zapspark/internal/config"
 	"github.com/robinxaix/zapspark/internal/logger"
 	"github.com/robinxaix/zapspark/internal/scrape/engine"
@@ -125,7 +125,7 @@ func main() {
 		if result.Images != nil {
 			output["images"] = result.Images
 		}
-		enc := json.NewEncoder(os.Stdout)
+		enc := sonic.ConfigDefault.NewEncoder(os.Stdout)
 		enc.SetIndent("", "  ")
 		enc.Encode(output)
 	default:

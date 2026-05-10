@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/bytedance/sonic"
 	"github.com/google/uuid"
 	zapfetchv1 "github.com/robinxaix/zapspark/gen/go/zapfetch/v1"
 	"github.com/robinxaix/zapspark/internal/db"
@@ -313,7 +314,7 @@ func (s *ScrapeService) BatchScrapeAsync(ctx context.Context, urls []string, tea
 	batchID := uuid.New().String()
 
 	if s.jobs != nil {
-		opts, _ := json.Marshal(map[string]interface{}{"batch_id": batchID, "urls": urls})
+		opts, _ := sonic.Marshal(map[string]interface{}{"batch_id": batchID, "urls": urls})
 		s.jobs.CreateJob(ctx, db.CreateJobParams{
 			ID: batchID, TeamID: teamID, Type: "batch_scrape",
 			Status: "pending", URL: urls[0], Options: opts, Priority: 5,
@@ -328,7 +329,7 @@ func (s *ScrapeService) BatchScrapeAsync(ctx context.Context, urls []string, tea
 				Payload: map[string]interface{}{"url": url, "batch_id": batchID},
 			})
 			if s.jobs != nil {
-				childOpts, _ := json.Marshal(map[string]interface{}{"batch_id": batchID})
+				childOpts, _ := sonic.Marshal(map[string]interface{}{"batch_id": batchID})
 				s.jobs.CreateJob(ctx, db.CreateJobParams{
 					ID: childID, TeamID: teamID, Type: "scrape",
 					Status: "pending", URL: url, Options: childOpts, Priority: 5,
@@ -565,7 +566,7 @@ func (s *ScrapeService) Crawl(ctx context.Context, url string, opts CrawlOptions
 	jobID := uuid.New().String()
 
 	if s.jobs != nil {
-		optsJSON, _ := json.Marshal(opts)
+		optsJSON, _ := sonic.Marshal(opts)
 		s.jobs.CreateJob(ctx, db.CreateJobParams{
 			ID: jobID, TeamID: teamID, Type: "crawl",
 			Status: "pending", URL: url, Options: optsJSON, Priority: 0,

@@ -27,10 +27,13 @@ type ServerConfig struct {
 
 // DatabaseConfig 数据库配置
 type DatabaseConfig struct {
-	URL      string `koanf:"url"`
-	MaxConns int    `koanf:"max_conns"`
-	Host     string `koanf:"host"`
-	Port     int    `koanf:"port"`
+	URL              string `koanf:"url"`
+	MaxConns         int32  `koanf:"max_conns"`
+	MinConns         int32  `koanf:"min_conns"`
+	MaxConnLifetime  string `koanf:"max_conn_lifetime"`
+	MaxConnIdleTime  string `koanf:"max_conn_idle_time"`
+	Host             string `koanf:"host"`
+	Port             int    `koanf:"port"`
 }
 
 // RedisConfig Redis 配置
@@ -109,6 +112,12 @@ func Load(path string) (*Config, error) {
 	k.Set("worker.block_time", 5) // 秒
 	k.Set("worker.max_retries", 3)
 	k.Set("worker.retry_delay", 10) // 秒
+
+	// Database pool defaults
+	k.Set("database.max_conns", 20)
+	k.Set("database.min_conns", 2)
+	k.Set("database.max_conn_lifetime", "1h")
+	k.Set("database.max_conn_idle_time", "30m")
 
 	// Scrape 默认值
 	k.Set("scrape.user_agent", "Zapfetch/1.0 (+https://zapfetch.dev)")
